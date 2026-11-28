@@ -58,7 +58,9 @@ final class TodayModel {
     }
 
     var groups: [Group] {
-        var out = [Group(id: "favorites", title: "Favorites", icon: "star", games: favorites, movable: false)]
+        // New first (games added lately, also in their own category), then Favorites
+        var out = [Group(id: "new", title: "New", icon: "sparkles", games: ordered.filter { $0.isNew == true }, movable: false),
+                   Group(id: "favorites", title: "Favorites", icon: "star", games: favorites, movable: false)]
         for c in orderedCategories {
             out.append(Group(id: c.id, title: c.name, icon: c.hero,
                              games: ordered.filter { $0.category == c.id }, movable: true))
@@ -197,6 +199,7 @@ final class TodayModel {
     /// Reorders games within one group. Favorites are ordered by the favorites list itself and
     /// categories by the game order (every category's games joined), so one never reshuffles the other.
     func move(in groupId: String, from: IndexSet, to: Int) {
+        if groupId == "new" { return } // in the order of their own categories
         if groupId == "favorites" {
             var favs = favorites.map(\.id)
             favs.move(fromOffsets: from, toOffset: to)
@@ -204,7 +207,7 @@ final class TodayModel {
             Task { try? await DailiesAPI.shared.savePrefs(favorites: favs) }
             return
         }
-        var lists = groups.filter { $0.id != "favorites" }.map { ($0.id, $0.games.map(\.id)) }
+        var lists = groups.filter { $0.id != "favorites" && $0.id != "new" }.map { ($0.id, $0.games.map(\.id)) }
         guard let i = lists.firstIndex(where: { $0.0 == groupId }) else { return }
         lists[i].1.move(fromOffsets: from, toOffset: to)
         prefs.order = lists.flatMap(\.1)

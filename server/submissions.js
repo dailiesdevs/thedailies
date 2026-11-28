@@ -6,6 +6,7 @@ import { CATEGORIES, gameById, detect, expectedDate } from './parsers.js'
 import { buildBoards } from './scoring.js'
 import { allRules, pointsFor } from './points.js'
 import { isGameHidden, visibleGames, visibleCategories, visibleRows } from './categories.js'
+import { bonusLinks } from './bonus.js'
 import { todayISO, daysApart, isValidISODate, secondsToClock } from './util.js'
 
 export const submissionsRouter = Router()
@@ -15,12 +16,17 @@ submissionsRouter.use(requireAuth)
 const weekday = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay()
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-submissionsRouter.get('/games', (req, res) => {
-  // a bonus puzzle only on its day of the week (the player's own today)
-  const day = weekday(todayISO(req.user.tz))
+submissionsRouter.get('/games', async (req, res) => {
+  // a bonus puzzle only on its day of the week (the player's own today), linked straight to this
+  // week's puzzle; `isNew` puts a game in the New group at the top of Today until its `newUntil`
+  const today = todayISO(req.user.tz)
+  const day = weekday(today)
+  const games = visibleGames().filter((g) => g.bonusDay == null || g.bonusDay === day)
+  const links = await bonusLinks(games, today)
   res.json({
-    games: visibleGames().filter((g) => g.bonusDay == null || g.bonusDay === day).map(({ id, category, name, emoji, color, url, metricLabel, better, manual, note, embed, paid }) => ({
-      id, category, name, emoji, color, url, metricLabel, better, manual, note, embed: !!embed, paid: paid ?? null,
+    games: games.map(({ id, category, name, emoji, color, url, metricLabel, better, manual, note, embed, paid, newUntil }) => ({
+      id, category, name, emoji, color, url: links[id] ?? url, metricLabel, better, manual, note, embed: !!embed, paid: paid ?? null,
+      isNew: newUntil != null && today <= newUntil,
     })),
     categories: visibleCategories(),
   })

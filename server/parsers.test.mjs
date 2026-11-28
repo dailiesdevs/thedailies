@@ -28,6 +28,11 @@ for (const file of fixtures) {
 // Share formats built from each game's own share code (2026-11-11 audit), not real shares: the
 // game, metric and puzzle date each must parse to. `null` means the text must not be recognized.
 const SAMPLES = [
+  ['I scored 9 870 / 15 000 on timele #7 ⏱️\n🏅 Hourglass', 'timele', 9870, '2026-11-27'],
+  ['Sumbreak #10 | 1:02:05 🔢', 'sumbreak', 3725, '2026-11-27'],
+  ['I just solved the November 24, 2026 Mystery Mini in 1 minute and 5 seconds!', 'bonusmini', 65, '2026-11-24'],
+  ['I solved the Thursday 11/27/2026 New York Times Mini Crossword in 0:42!', 'mini', 42, '2026-11-27'],
+  ['Strands #997\n“Who ya gonna call?”\n💡🔵💡🔵\n🟡🔵🔵💡', 'strands', 3],
   ['nerdlegame 1764 3/6\n\n⬛🟪⬛🟩🟩🟩🟪⬛\n🟩🟪🟩🟩🟩🟩🟩⬛\n🟩🟩🟩🟩🟩🟩🟩🟩', 'nerdle', 3, '2026-11-18'],
   ['nerdlegame 1764 6/6\n\n' + '⬛🟪⬛🟩🟩🟩🟪⬛\n'.repeat(6), 'nerdle', 7, '2026-11-18'],
   ['mini nerdlegame 1764 3/6\n\n🟩🟩🟩🟩🟩🟩', null],

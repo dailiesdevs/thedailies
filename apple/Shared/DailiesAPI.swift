@@ -41,6 +41,8 @@ struct Game: Decodable, Identifiable, Hashable {
     let manual: Bool?
     let note: String?
     let paid: Paid?
+    /// Added lately: also shown in the New group at the top of Today (servers before it say nothing)
+    let isNew: Bool?
 
     var playURL: URL? { URL(string: url) }
     var acceptsManual: Bool { manual ?? false }

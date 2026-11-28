@@ -175,6 +175,8 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
   const [only, setOnly] = useState('all') // the filter beside it: one group's games, or all
   const [filterOpen, setFilterOpen] = useState(false)
   const groups = [
+    // games added lately, also in their own category
+    { id: 'new', title: '✨ New', games: ordered.filter((g) => g.isNew), movable: false },
     { id: 'favorites', title: '★ Favorites', games: favGames, movable: false },
     ...orderedCategories.map((c) => ({
       id: c.id, title: `${c.emoji} ${c.name}`, movable: true,
@@ -652,7 +654,7 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
                     favorite={favSet.has(g.id)}
                     dragging={draggingKey === `${group.id}:${g.id}`}
                     onFavorite={toggleFavorite}
-                    onDragStart={(e, game) => startDrag(e, game, group.id)}
+                    onDragStart={group.id === 'new' ? null : (e, game) => startDrag(e, game, group.id)}
                     onNudge={(game, step) => nudge(game, step, group.id)}
                     onRemove={remove}
                     onManual={submitManual}
@@ -893,7 +895,7 @@ function GameTile({
           >
             {favorite ? '★' : '☆'}
           </button>
-          <button
+          {onDragStart && <button
             className="iconbtn handle"
             aria-label={`Move ${game.name}. Drag, or use the arrow keys`}
             title="Drag to move"
@@ -909,7 +911,7 @@ function GameTile({
             }}
           >
             ⠿
-          </button>
+          </button>}
         </div>
       </div>
 

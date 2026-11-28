@@ -214,7 +214,7 @@ export const GAMES = [
     // one guess from the clues; a square per word (🟩 solved, 💡 revealed) and the total time when
     // the timer is on ("🟩🟩🟩🟩🟩 0:26"). Ranked by words revealed, then time: each 💡 adds an hour,
     // and no timer counts as the slowest.
-    bonusDay: 2, epoch: null, dateTolerance: 6, manual: false, paid: BONUS_PAID,
+    bonusDay: 2, bonus: { game: 'wordle-in-one' }, epoch: null, dateTolerance: 6, manual: false, paid: BONUS_PAID,
     parse(text) {
       const b = bonusShare(text, 'Wordle\\s+in\\s+(?:1|one)\\b')
       if (!b) return null
@@ -235,7 +235,7 @@ export const GAMES = [
     url: 'https://www.nytimes.com/games/bonus/hub', metricLabel: 'mistakes', better: 'lower',
     // From a real share (2026-11-16) and nytimes.com's code: Connections with three groups of three,
     // a row of three squares per guess ("Connections 3x3\nBonus September 2, 2026\n\n🟨🟨🟨\n🟪🟪🟪\n🟦🟦🟦").
-    bonusDay: 4, epoch: null, dateTolerance: 6, manual: false, paid: BONUS_PAID,
+    bonusDay: 4, bonus: { game: 'connections', variant: '3x3' }, epoch: null, dateTolerance: 6, manual: false, paid: BONUS_PAID,
     parse(text) {
       const b = bonusShare(text, 'Connections\\s*3\\s*[x×]\\s*3')
       if (!b) return null
@@ -254,6 +254,41 @@ export const GAMES = [
         metric: failed ? 4 : mistakes,
         display: failed ? 'Failed' : `${mistakes} mistake${mistakes === 1 ? '' : 's'}`,
       }
+    },
+  },
+  {
+    id: 'bonusstrands', category: 'nyt', name: 'Bonus Strands', emoji: '🧵', color: '#CDE6E2',
+    url: 'https://www.nytimes.com/games/bonus/hub', metricLabel: 'hints', better: 'lower',
+    // From a real share (2026-11-27): the week's Strands variant ("Colorful Strands"), then "Bonus
+    // November 25, 2026", the theme and the usual rows (🔵 theme word, 🟡 spangram, 💡 a hint).
+    bonusDay: 1, bonus: { game: 'strands' }, epoch: null, dateTolerance: 6, manual: false, paid: BONUS_PAID,
+    parse(text) {
+      const b = bonusShare(text, '\\bStrands\\s+(?=Bonus\\b)')
+      if (!b) return null
+      const cells = Array.from(b.rest).filter((ch) => ch === '🔵' || ch === '🟡' || ch === '💡')
+      if (!cells.some((ch) => ch !== '💡')) return null
+      const hints = cells.filter((ch) => ch === '💡').length
+      return { date: b.date, metric: hints, display: hints === 0 ? 'No hints' : `${hints} hint${hints === 1 ? '' : 's'}` }
+    },
+  },
+  {
+    id: 'bonusmini', category: 'nyt', name: 'Bonus Mini', emoji: '✏️', color: '#C9D9F2',
+    url: 'https://www.nytimes.com/games/bonus/hub', metricLabel: 'time', better: 'lower',
+    // From a real share (2026-11-27): "I just solved the November 24, 2026 Mystery Mini in 42
+    // seconds!" (the week's mini has its own name and date, the day before the set drops). The
+    // daily Mini says "Mini Crossword in 0:42", which this never matches.
+    bonusDay: 3, bonus: { game: 'crossword', variant: 'mini' }, epoch: null, dateTolerance: 6, manual: false, paid: BONUS_PAID,
+    parse(text) {
+      const m = text.match(/solved\s+the\s+([^\n]{0,60}?)\bMini\s+in\s+([^!.\n]{1,40})/i)
+      if (!m) return null
+      const date = parseLongDate(m[1])
+      const clock = m[2].match(/(\d+:\d{2}(?::\d{2})?)/)
+      const mins = m[2].match(/(\d+)\s*min/i)
+      const secs = m[2].match(/(\d+)\s*sec/i)
+      if (!date || (!clock && !mins && !secs)) return null
+      const total = clock ? clockToSeconds(clock[1]) : num(mins?.[1] ?? '0') * 60 + num(secs?.[1] ?? '0')
+      if (!(total > 0)) return null
+      return { date, metric: total, display: secondsToClock(total) }
     },
   },
   {
@@ -357,6 +392,8 @@ export const GAMES = [
   { ...linkedinGame('wend', 'Wend', '🌀', '#CFE0F5', 'https://www.linkedin.com/games/wend', '2026-06-09', 'time'), dateTolerance: 1 },
   { ...linkedinGame('minisudoku', 'Mini Sudoku', '🧮', '#E6DCF5', 'https://www.linkedin.com/games/mini-sudoku', '2025-08-12', 'time'), dateTolerance: 1 },
   { ...linkedinGame('patches', 'Patches', '🧶', '#F5D0DC', 'https://www.linkedin.com/games/patches', '2026-03-18', 'time'), dateTolerance: 1 },
+  // From a real share 2026-11-27 ("Sumbreak #10 | 0:35 🔢\nWith no hints & 2 backtracks.\nlnkd.in/sumbreak")
+  { ...linkedinGame('sumbreak', 'Sumbreak', '➕', '#D8E8C8', 'https://www.linkedin.com/games/sumbreak', '2026-11-18', 'time'), dateTolerance: 1, newUntil: '2026-12-11' },
   {
     ...linkedinGame('pinpoint', 'Pinpoint', '📌', '#D4E6F7', 'https://www.linkedin.com/games/pinpoint', '2024-05-01', 'guesses'),
     parse(text) {
@@ -649,6 +686,23 @@ export const GAMES = [
   },
 
   {
+    id: 'timele', category: 'words', name: 'Timele', emoji: '⏱️', color: '#F3DDB8',
+    url: 'https://timele.fun', metricLabel: 'points', better: 'higher', newUntil: '2026-12-11',
+    // From timele.fun's own code and a real share (2026-11-27): "I scored 14,142 / 15,000 on timele
+    // #7 ⏱️\n🏅 Metronome · Beat 86% of players\n…\nhttps://timele.fun/?p=7-14142". Three rounds of
+    // stopping a hidden clock, up to 5,000 each. #1 was 2026-11-21 (EPOCH, in US Central). Refuses
+    // framing (X-Frame-Options DENY).
+    epoch: { date: '2026-11-21', first: 1 }, dateTolerance: 1, manual: false,
+    parse(text) {
+      const m = text.match(new RegExp(`(${INT})\\s*\\/\\s*15[,.\\s'’]?000\\s+on\\s+timele\\s*#?\\s*(\\d+)`, 'i'))
+      if (!m) return null
+      const points = localInt(m[1])
+      if (!(points <= 15000)) return null
+      return { puzzleNumber: num(m[2]), metric: points, display: `${points.toLocaleString('en-US')}/15,000` }
+    },
+  },
+
+  {
     id: 'nerdle', category: 'words', name: 'Nerdle', emoji: '🧮', color: '#E8C9DC',
     url: 'https://nerdlegame.com', metricLabel: 'guesses', better: 'lower',
     // From nerdlegame.com's own code (2026-11-18): the share is `${mode} nerdlegame ${n} ${rows}/6`,
@@ -885,6 +939,11 @@ const SCORING = {
   // total seconds for the week's words (+1 h per word revealed); a real run was 0:26
   wordleinone: { perfect: 15, par: 60, zero: 600 },
   connections3x3: { perfect: 0, par: 1, zero: 3, failAt: 4 },
+  bonusstrands: { perfect: 0, par: 1, zero: 6 },
+  bonusmini: { perfect: 20, par: 45, zero: 180 },
+  // out of 15,000; 13,950 (Metronome) beat 86% of players, so a typical day is ~13,000
+  timele: { perfect: 14850, par: 13000, zero: 9000 },
+  sumbreak: { perfect: 15, par: 45, zero: 180 },
   queens: { perfect: 5, par: 30, zero: 180 },
   tango: { perfect: 13, par: 30, zero: 180 },
   zip: { perfect: 3, par: 10, zero: 120 },
