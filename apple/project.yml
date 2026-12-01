@@ -19,7 +19,7 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: "${DAILIES_TEAM}"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.7"
+    MARKETING_VERSION: "1.7.1"
     CURRENT_PROJECT_VERSION: "13" # bump for every upload to App Store Connect
     # HTTPS only, no custom encryption: skips the export-compliance question on each upload
     INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
