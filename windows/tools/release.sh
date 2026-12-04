@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NOTES="${1:-}"
-REPO=vishruthanand08/thedailies
+REPO=dailiesdevs/thedailies
 VERSION=$(node -p "require('./package.json').version")
 TAG="windows-$VERSION"
 EXE="dist/TheDailies-Setup-$VERSION.exe"

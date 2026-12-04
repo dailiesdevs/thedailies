@@ -17,7 +17,7 @@ set -euo pipefail
 notes=${1:?"usage: DAILIES_TEAM=<team id> $0 \"What's new\" [--publish]"}
 publish=${2:-}
 : "${DAILIES_TEAM:?export DAILIES_TEAM=<team id> first}"
-repo=vishruthanand08/thedailies
+repo=dailiesdevs/thedailies
 profile=${DAILIES_NOTARY:-dailies-notary}
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
