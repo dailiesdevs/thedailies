@@ -317,8 +317,18 @@ actor DailiesAPI {
     private struct GamesBody: Decodable { let games: [Game]; let categories: [GameCategory]? }
     private struct TokenBody: Decodable { let token: String; let id: Int? }
 
-    func submit(text: String) async throws -> SubmissionResult {
-        let data = try await send("/api/submissions", method: "POST", json: ["text": text])
+    /// `auto`: the app caught and saved it by itself (ResultCatcher), for Admin › Stats
+    /// Which app is asking, for Admin › Stats (server/stats.js clientOf)
+    static let client: String = {
+        #if os(macOS)
+        return "mac"
+        #else
+        return Bundle.main.bundleURL.pathExtension == "appex" ? "share" : "iphone"
+        #endif
+    }()
+
+    func submit(text: String, auto: Bool = false) async throws -> SubmissionResult {
+        let data = try await send("/api/submissions", method: "POST", json: auto ? ["text": text, "auto": true] : ["text": text])
         return try decode(SubmissionBody.self, data).submission
     }
 
@@ -649,6 +659,7 @@ actor DailiesAPI {
         req.setValue("Bearer \(try token ?? currentToken())", forHTTPHeaderField: "Authorization")
         // the server rolls my day over at my midnight (server/auth.js)
         req.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Timezone")
+        req.setValue(Self.client, forHTTPHeaderField: "X-Dailies-Client")
         if let json {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: json)

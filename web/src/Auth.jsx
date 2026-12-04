@@ -1,6 +1,7 @@
 import { AppStoreLink } from './AppBanner.jsx'
 import { useState } from 'react'
 import { api } from './api.js'
+import { track } from './track.js'
 import { inApp } from './native.js'
 import { AppleSignIn, ForgotPassword, useEmailAvailable } from './Recovery.jsx'
 import { ShareTeaser } from './Share.jsx'
@@ -25,6 +26,7 @@ export default function Auth({ onAuth, share }) {
       const d = await api.post(`/auth/${mode}`, signingUp && emailAvailable ? { username, password, email } : { username, password })
       // the account is ready to play now; the confirmation email follows (the banner offers a resend)
       if (signingUp && emailAvailable && email.trim()) await api.post('/auth/email', { email }).catch(() => {})
+      track(signingUp ? 'Sign up' : 'Sign in')
       onAuth(d.user)
     } catch (err) {
       setError(err.message)

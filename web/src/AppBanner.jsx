@@ -46,7 +46,7 @@ export function AppBanner() {
         {/* 1.6 on the App Store still pastes; "Your score saves itself" once 1.7 is out */}
         <span>Every daily game, one leaderboard. Free.</span>
       </div>
-      <a className="btn small appbanner-get" href={APP_STORE_URL} target="_blank" rel="noreferrer">
+      <a className="btn small appbanner-get" href={APP_STORE_URL} target="_blank" rel="noreferrer" data-umami-event="Get iPhone app (banner)">
         {ios ? 'Get' : 'Get the app'}
       </a>
       <button type="button" className="appbanner-close" onClick={close} aria-label="Close">×</button>
@@ -59,7 +59,7 @@ export function AppStoreLink() {
   if (!offerIphoneApp) return null
   return (
     <div className="authtoggle legal">
-      <a href={APP_STORE_URL} target="_blank" rel="noreferrer">Get the iPhone app</a>
+      <a href={APP_STORE_URL} target="_blank" rel="noreferrer" data-umami-event="Get iPhone app (sign-in)">Get the iPhone app</a>
     </div>
   )
 }

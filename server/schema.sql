@@ -87,6 +87,10 @@ CREATE TABLE IF NOT EXISTS game_suggestion_votes (
 -- Points: every score is worth 0-100 (perfect 100, par 50, zero 0), saved when it's posted so
 -- later changes to a game's values only affect new scores.
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS points DOUBLE PRECISION;
+-- Where a score came from (server/stats.js clientOf: web, iphone, ipad, mac, share, windows, or
+-- app for Apple apps before 1.7.2) and whether the app saved it by itself; NULL before 2026-12-04.
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS source TEXT;
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS auto BOOLEAN;
 
 -- Admin overrides of a game's perfect/par/zero (the defaults live in parsers.js).
 CREATE TABLE IF NOT EXISTS game_scoring (

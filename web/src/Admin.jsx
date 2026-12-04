@@ -6,11 +6,170 @@ import { api } from './api.js'
 export default function Admin() {
   return (
     <div className="admin">
+      <StatsAdmin />
       <SpotlightAdmin />
       <CategoriesAdmin />
       <ScoringEditor />
       <SuggestionsAdmin />
       <UsersAdmin />
+    </div>
+  )
+}
+
+// How The Dailies is doing, from our own tables (server/stats.js): players, sign-ups, games,
+// retention, where scores come from. Days are US Eastern.
+const SOURCE_NAMES = {
+  web: 'Website', iphone: 'iPhone', ipad: 'iPad', mac: 'Mac app', share: 'iPhone share sheet',
+  windows: 'Windows app', app: 'Apple app (before 1.7.2)', before: 'Before tracking',
+}
+function StatsAdmin() {
+  const [days, setDays] = useState(30)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  useEffect(() => {
+    setError(null)
+    api.get(`/admin/stats?days=${days}`).then(setData).catch((err) => setError(err.message))
+  }, [days])
+  const t = data?.totals
+  const sourceTotal = (data?.sources ?? []).reduce((n, s) => n + s.n, 0)
+  const autoTotal = (data?.sources ?? []).reduce((n, s) => n + s.auto, 0)
+  const pct = (x) => `${Math.round(x * 100)}%`
+  return (
+    <div className="card stats">
+      <div className="statshead">
+        <h3 className="sectiontitle">📈 Stats</h3>
+        <div className="statsrange" role="group" aria-label="Range">
+          {[7, 30, 90].map((d) => (
+            <button key={d} className={`scopechip${days === d ? ' active' : ''}`} aria-pressed={days === d} onClick={() => setDays(d)}>
+              {d} days
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <div className="flash err">{error}</div>}
+      {!data && !error && <div className="hint">loading…</div>}
+      {data && (
+        <>
+          <div className="stattiles">
+            <Tile label="Played today" value={t.dau} />
+            <Tile label="Played this week" value={t.wau} />
+            <Tile label="Played this month" value={t.mau} />
+            <Tile label="Accounts" value={t.users} />
+            <Tile label="Scores this week" value={t.scores7} />
+            <Tile label="Scores per player this week" value={t.wau ? (t.scores7 / t.wau).toFixed(1) : '–'} />
+            <Tile label="Get notifications" value={t.push} />
+            <Tile label="Confirmed emails" value={t.emails} />
+          </div>
+
+          <h4 className="spothead">Players per day</h4>
+          <Bars series={data.series} field="players" unit="player" />
+          <h4 className="spothead">Sign-ups per day</h4>
+          <Bars series={data.series} field="signups" unit="sign-up" />
+
+          <h4 className="spothead">Games this week</h4>
+          <p className="hint small">Scores in the last 7 days, and the change from the 7 days before.</p>
+          {data.games.length === 0 ? <p className="hint small">No scores in the last two weeks.</p> : (
+            <table className="statstable">
+              <thead><tr><th>Game</th><th>Scores</th><th>Players</th><th>vs last week</th></tr></thead>
+              <tbody>
+                {data.games.map((g) => {
+                  const change = g.before ? (g.scores - g.before) / g.before : null
+                  return (
+                    <tr key={g.id}>
+                      <td>{g.emoji} {g.name}</td>
+                      <td>{g.scores}</td>
+                      <td>{g.players}</td>
+                      <td className={change == null ? 'muted' : change >= 0 ? 'up' : 'down'}>
+                        {change == null ? (g.scores ? 'new' : '–') : `${change >= 0 ? '▲' : '▼'} ${pct(Math.abs(change))}`}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+
+          <h4 className="spothead">Do new players come back?</h4>
+          <p className="hint small">Each row is the people who joined that week (weeks start Monday; weeks nobody joined are left out); each column the share of them who played that many weeks later (week 0 is the week they joined).</p>
+          <div className="retentionwrap">
+            <table className="statstable retention">
+              <thead><tr><th>Joined</th><th>People</th>{[0, 1, 2, 3, 4, 5, 6, 7].map((k) => <th key={k}>Wk {k}</th>)}</tr></thead>
+              <tbody>
+                {data.retention.filter((r) => r.size > 0).map((r) => (
+                  <tr key={r.week}>
+                    <td>{new Date(`${r.week}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
+                    <td>{r.size}</td>
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+                      const v = r.weeks[k]
+                      return (
+                        <td key={k} className="cell" style={v != null ? { background: `rgba(107, 85, 199, ${0.06 + v * 0.44})` } : undefined}
+                          title={v != null ? `${Math.round(v * r.size)} of ${r.size} played in week ${k}` : undefined}>
+                          {v == null ? '' : pct(v)}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h4 className="spothead">Where scores come from</h4>
+          <p className="hint small">Last {days} days. {sourceTotal ? `${pct(autoTotal / sourceTotal)} saved themselves in the app (auto-save).` : ''}</p>
+          <ul className="sourcelist">
+            {data.sources.map((s) => (
+              <li key={s.source}>
+                <span>{SOURCE_NAMES[s.source] ?? s.source}</span>
+                <span className="sourcebar"><span style={{ width: pct(s.n / sourceTotal) }} /></span>
+                <span className="num">{s.n} · {pct(s.n / sourceTotal)}</span>
+              </li>
+            ))}
+            {data.sources.length === 0 && <li className="hint small">No scores in this range.</li>}
+          </ul>
+
+          <h4 className="spothead">Friends</h4>
+          <div className="stattiles">
+            <Tile label={`Friend requests (${days} days)`} value={data.social.requests} />
+            <Tile label="…of them accepted" value={data.social.accepted} />
+            <Tile label={`Kudos (${days} days)`} value={data.social.kudos} />
+            <Tile label="On the global board" value={t.global} />
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Tile({ label, value }) {
+  return (
+    <div className="stattile">
+      <div className="statvalue">{value}</div>
+      <div className="statlabel">{label}</div>
+    </div>
+  )
+}
+
+// One series of daily bars; hover (or tap) a bar for its day and value.
+function Bars({ series, field, unit }) {
+  const [hover, setHover] = useState(null)
+  const max = Math.max(1, ...series.map((d) => d[field]))
+  const total = series.reduce((n, d) => n + d[field], 0)
+  const label = (d) => `${new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}: ${d[field]} ${unit}${d[field] === 1 ? '' : 's'}`
+  const shown = hover != null ? series[hover] : null
+  return (
+    <div className="bars">
+      <div className="barsnote">{shown ? label(shown) : `Peak ${max} · ${total} in all`}</div>
+      <div className="barsplot" onMouseLeave={() => setHover(null)} role="img" aria-label={`${unit}s per day, peak ${max}`}>
+        {series.map((d, i) => (
+          <div key={d.date} className={`barslot${hover === i ? ' on' : ''}`} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} title={label(d)}>
+            <div className="bar" style={{ height: `${(d[field] / max) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="barsaxis">
+        <span>{series[0] && new Date(`${series[0].date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+        <span>Today</span>
+      </div>
     </div>
   )
 }

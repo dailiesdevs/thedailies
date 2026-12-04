@@ -7,6 +7,7 @@ import { buildBoards } from './scoring.js'
 import { allRules, pointsFor } from './points.js'
 import { isGameHidden, isNewGame, isTrending, visibleGames, visibleCategories, visibleRows } from './categories.js'
 import { bonusLinks } from './bonus.js'
+import { clientOf } from './stats.js'
 import { todayISO, daysApart, isValidISODate, secondsToClock } from './util.js'
 
 export const submissionsRouter = Router()
@@ -128,9 +129,10 @@ submissionsRouter.post('/', async (req, res) => {
   }
 
   const { rows } = await q(
-    `INSERT INTO submissions (user_id, game_id, puzzle_date, puzzle_number, metric, display, raw_text, verified, points)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-    [req.user.id, gameId, puzzleDate, puzzleNumber, metric, display, rawText, verified, pointsFor(gameId, metric)]
+    `INSERT INTO submissions (user_id, game_id, puzzle_date, puzzle_number, metric, display, raw_text, verified, points, source, auto)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [req.user.id, gameId, puzzleDate, puzzleNumber, metric, display, rawText, verified, pointsFor(gameId, metric),
+      clientOf(req), req.body.auto === true]
   )
   const game = gameById[gameId]
   res.json({

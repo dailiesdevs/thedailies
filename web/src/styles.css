@@ -773,3 +773,31 @@ body:has(.tile.dragging) { cursor: grabbing; user-select: none; -webkit-user-sel
 .appbanner-get { flex: none; background: var(--yellow); text-decoration: none; color: var(--ink); }
 .appbanner-close { flex: none; background: none; border: 0; font-size: 22px; line-height: 1; padding: 4px 6px;
   color: var(--muted); cursor: pointer; }
+
+/* Admin › Stats */
+.statshead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.statsrange { display: flex; gap: 6px; }
+.stattiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
+.stattile { border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; background: var(--card); }
+.statvalue { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.statlabel { font-size: 12px; color: var(--muted); }
+.bars { margin-bottom: 6px; }
+.barsnote { font-size: 12.5px; color: var(--muted); min-height: 18px; }
+.barsplot { display: flex; align-items: flex-end; height: 120px; border-bottom: 1.5px solid var(--muted); }
+.barslot { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; cursor: default; }
+.barslot .bar { width: 100%; background: #6b55c7; border-radius: 4px 4px 0 0; min-height: 0; }
+.barslot.on .bar { background: var(--ink); }
+.barsaxis { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.statstable { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.statstable th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 700; padding: 4px 6px; }
+.statstable td { padding: 4px 6px; border-top: 1px solid var(--lilac); }
+.statstable td.up { color: #2f7d55; font-weight: 700; }
+.statstable td.down { color: #b0412f; font-weight: 700; }
+.statstable td.muted { color: var(--muted); }
+.retentionwrap { overflow-x: auto; }
+.statstable.retention td.cell { text-align: center; min-width: 44px; border: 2px solid var(--card); border-radius: 4px; }
+.sourcelist { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; font-size: 13px; }
+.sourcelist li { display: grid; grid-template-columns: minmax(120px, 190px) 1fr auto; gap: 8px; align-items: center; }
+.sourcebar { height: 10px; background: var(--lilac); border-radius: 4px; overflow: hidden; }
+.sourcebar span { display: block; height: 100%; background: #6b55c7; border-radius: 4px; }
+.sourcelist .num { font-variant-numeric: tabular-nums; color: var(--muted); }

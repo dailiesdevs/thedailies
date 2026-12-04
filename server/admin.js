@@ -8,6 +8,7 @@ import { isCategoryHidden, setCategoryHidden, isGameSwitchedOff, isGameHidden, s
 import { todayISO, isValidISODate } from './util.js'
 import { allRules, checkRules, saveRules, resetRules } from './points.js'
 import { revokeSessions } from './account.js'
+import { buildStats } from './stats.js'
 
 export const adminRouter = Router()
 adminRouter.use(requireAuth, requireAdmin)
@@ -56,6 +57,12 @@ adminRouter.put('/games/:id', async (req, res) => {
   await setGameHidden(game.id, hidden, req.user.username)
   console.log(`admin: ${req.user.username} ${hidden ? 'hid' : 'showed'} ${game.name}`)
   res.json({ ok: true, id: game.id, hidden })
+})
+
+// ---------- stats ----------
+adminRouter.get('/stats', async (req, res) => {
+  const days = Math.min(90, Math.max(7, Number(req.query.days) || 30))
+  res.json(await buildStats(days))
 })
 
 // ---------- New and Trending ----------

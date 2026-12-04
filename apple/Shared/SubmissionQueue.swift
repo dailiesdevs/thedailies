@@ -55,7 +55,7 @@ final class SubmissionQueue {
 
         while let item = pending.first {
             do {
-                let result = try await DailiesAPI.shared.submit(text: item.text)
+                let result = try await DailiesAPI.shared.submit(text: item.text, auto: item.auto ?? false)
                 pending.removeFirst()
                 persist()
                 // a score caught from a game is a quick note (the game closes under it); a pasted one

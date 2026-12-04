@@ -105,7 +105,7 @@ export function DesktopAppPrompt() {
           ))}
         </ul>
         <div className="macprompt-actions">
-          <a className="btn" href={`/download/${platformId}`} onClick={remember}>Download for {platform.name}</a>
+          <a className="btn" href={`/download/${platformId}`} onClick={remember} data-umami-event={`Download ${platform.name} app (popup)`}>Download for {platform.name}</a>
           <button className="btn ghost" onClick={close}>Not now</button>
         </div>
         <p className="macprompt-fine">Free · {platform.requires} · Version {release.version}</p>
@@ -126,7 +126,7 @@ export function DesktopAppCard() {
         <h3 className="sectiontitle">The Dailies for {platform.name}</h3>
         <p>{platform.card}</p>
       </div>
-      <a className="btn" href={`/download/${platformId}`}>Download</a>
+      <a className="btn" href={`/download/${platformId}`} data-umami-event={`Download ${platformId} app (profile)`}>Download</a>
     </div>
   )
 }

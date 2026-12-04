@@ -51,8 +51,18 @@ export async function metaFor(origin, add, s) {
   return { title: escape(title), tags }
 }
 
+// Website analytics (Umami, self-hosted in its own Railway project, no cookies): only when both
+// are set, and only counted on the real site's addresses (data-domains), so local dev and the
+// Railway fallback address never show up. The in-app pages (Mac, Windows) count too.
+function analyticsTag() {
+  const src = process.env.UMAMI_SRC
+  const id = process.env.UMAMI_WEBSITE_ID
+  if (!src || !id) return ''
+  return `\n    <script defer src="${escape(src)}" data-website-id="${escape(id)}" data-domains="www.thedailies.lol,thedailies.lol" data-do-not-track="true"></script>`
+}
+
 export function withMeta(html, { title, tags }) {
-  return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`).replace('<!-- server meta -->', tags)
+  return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`).replace('<!-- server meta -->', tags + analyticsTag())
 }
 
 // links in previews always name the www address: the bare thedailies.lol forwards to it and drops the path
