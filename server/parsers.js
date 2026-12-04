@@ -383,6 +383,33 @@ export const GAMES = [
     },
   },
 
+  {
+    id: 'queensultimate', category: 'sports', name: 'Queens Ultimate', emoji: '👑', color: '#F3D7B4',
+    url: 'https://queensultimate.com', embed: true, metricLabel: 'time', better: 'lower',
+    // From queensultimate.com's own code and a real share (2026-12-03): "👑 Queens Ultimate - Daily Mini
+    // #326\n⏱️ 00:49.08 | 💎 Brilliant\n\n<grid>\n\nCan you beat my time?\nqueensultimate.com/". Daily Mini
+    // is three quick boards; Daily Max ("Daily Max #N") and Unlimited ("8×8 Hard") are other puzzles and
+    // don't count. 💎 Brilliant means no hints, else "💡 Hints: N" (each adds 15 s here). Times are
+    // MM:SS with optional tenths or hundredths. #1 was 2026-01-12 (dayOneEpoch, the player's own day).
+    // Only the name, Daily Mini number and time are needed: the link, grid and lines around them can change.
+    epoch: { date: '2026-01-12', first: 1 }, dateTolerance: 1, manual: false,
+    parse(text) {
+      const n = numbered(text, 'Queens\\s*Ultimate[^\\n#\\d]{0,30}?\\bDaily\\s*Mini\\b', 12)
+      if (!n) return null
+      const t = n.rest.match(/(\d{1,3}):(\d{2})(?:[.,](\d{1,2}))?/)
+      if (!t) return null
+      const secs = num(t[1]) * 60 + num(t[2]) + (t[3] ? Number(`0.${t[3]}`) : 0)
+      const h = n.rest.match(/Hints?\D{0,4}(\d+)/i)
+      const hints = h && !/Brilliant/i.test(n.rest.slice(0, 200)) ? num(h[1]) : 0
+      const clock = `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}${t[3] ? `.${t[3]}` : ''}`
+      return {
+        puzzleNumber: n.number,
+        metric: Math.round((secs + hints * 15) * 100) / 100,
+        display: hints ? `${clock} · ${hints} hint${hints === 1 ? '' : 's'}` : `${clock} 💎`,
+      }
+    },
+  },
+
   linkedinGame('queens', 'Queens', '👑', '#F2D4A7', 'https://www.linkedin.com/games/queens', '2024-05-01', 'time'),
   linkedinGame('tango', 'Tango', '🌗', '#F7E8B0', 'https://www.linkedin.com/games/tango', '2024-10-08', 'time'),
   linkedinGame('zip', 'Zip', '🏁', '#F4C2C2', 'https://www.linkedin.com/games/zip', '2025-03-18', 'time'),
@@ -945,6 +972,8 @@ const SCORING = {
   timele: { perfect: 14850, par: 13000, zero: 9000 },
   sumbreak: { perfect: 15, par: 45, zero: 180 },
   queens: { perfect: 5, par: 30, zero: 180 },
+  // three quick boards (+15 s a hint); a real Brilliant day was 0:49
+  queensultimate: { perfect: 20, par: 60, zero: 300 },
   tango: { perfect: 13, par: 30, zero: 180 },
   zip: { perfect: 3, par: 10, zero: 120 },
   crossclimb: { perfect: 15, par: 45, zero: 180 },

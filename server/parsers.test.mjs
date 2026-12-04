@@ -28,6 +28,10 @@ for (const file of fixtures) {
 // Share formats built from each game's own share code (2026-11-11 audit), not real shares: the
 // game, metric and puzzle date each must parse to. `null` means the text must not be recognized.
 const SAMPLES = [
+  ['👑 Queens Ultimate - Daily Mini #326\n⏱️ 00:49.08 | 💎 Brilliant\n\nhttps://www.queensultimate.com/play?ref=share', 'queensultimate', 49.08, '2026-12-03'],
+  ['Queens Ultimate · Daily Mini No. 326 ⏱️ 01:02.5 | 💡 Hints: 2', 'queensultimate', 92.5, '2026-12-03'],
+  ['👑 Queens Ultimate - Daily Max #326\n⏱️ 02:49.08 | 💎 Brilliant', null],
+  ['👑 Queens Ultimate - 8×8 Hard\n⏱️ 02:49 | 💎 Brilliant', null],
   ['I scored 9 870 / 15 000 on timele #7 ⏱️\n🏅 Hourglass', 'timele', 9870, '2026-11-27'],
   ['Sumbreak #10 | 1:02:05 🔢', 'sumbreak', 3725, '2026-11-27'],
   ['I just solved the November 24, 2026 Mystery Mini in 1 minute and 5 seconds!', 'bonusmini', 65, '2026-11-24'],
