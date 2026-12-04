@@ -145,6 +145,7 @@ struct GamePanel: View {
             defer { busy = false }
             do {
                 let saved = try await DailiesAPI.shared.submit(text: text)
+                if saved.first == true { queue.firstScore = saved }
                 let done = Flash(ok: true, text: saved.savedText)
                 flash = done
                 WebController.shared.reloadBoard()

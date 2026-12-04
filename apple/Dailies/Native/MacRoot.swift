@@ -30,6 +30,11 @@ final class MacCommands {
 /// The Mac window is the website itself, sign-in and header and tabs included, so the app looks
 /// just like it; the site's floating Paste button reads the clipboard through the app (no paste
 /// prompt). Native around it: menus and shortcuts, notifications, the game panel, updates.
+private struct FirstScoreSignal: Equatable {
+    let score: SubmissionResult?
+    let playing: Bool
+}
+
 struct MacRootView: View {
     /// The site's tabs, for the Go menu (⌘1–4) and notifications that name one.
     static let tabs = ["Today", "Feed", "Friends", "You"]
@@ -57,6 +62,12 @@ struct MacRootView: View {
                 }
             }
             .animation(.easeOut(duration: 0.15), value: commands.playing)
+            // a first score ever: the site celebrates it, once the game panel has closed
+            .onChange(of: FirstScoreSignal(score: SubmissionQueue.shared.firstScore, playing: commands.playing != nil)) { _, now in
+                guard let score = now.score, !now.playing else { return }
+                SubmissionQueue.shared.firstScore = nil
+                WebController.shared.showFirstScore(score)
+            }
             .background(SiteColoredTitleBar())
             .onAppear {
                 var tab = "Today"

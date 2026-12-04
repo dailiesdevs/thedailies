@@ -385,7 +385,13 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone, onGoFrien
   useEffect(() => {
     const refresh = () => load(dateRef.current)
     window.addEventListener('dailies:refresh', refresh)
-    return () => window.removeEventListener('dailies:refresh', refresh)
+    // the Mac app saves scores itself and tells us about a first one (WebController.showFirstScore)
+    const onFirst = (e) => e.detail?.first && setFirstScore(e.detail)
+    window.addEventListener('dailies:firstscore', onFirst)
+    return () => {
+      window.removeEventListener('dailies:refresh', refresh)
+      window.removeEventListener('dailies:firstscore', onFirst)
+    }
   }, [])
 
   // the Mac app's Go menu: a day back or forward, or 0 for today (never past today)

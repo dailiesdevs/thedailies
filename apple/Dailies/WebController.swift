@@ -160,6 +160,18 @@ final class WebController {
         webView.evaluateJavaScript("window.dispatchEvent(new Event('dailies:refresh'))")
     }
 
+    /// The Mac saves scores itself (the game panel), so it tells the site about a first score ever,
+    /// and the site shows its celebration (Today.jsx, FirstScore in Welcome.jsx).
+    func showFirstScore(_ score: SubmissionResult) {
+        let detail: [String: Any] = [
+            "gameId": score.gameId, "gameName": score.gameName, "emoji": score.emoji,
+            "display": score.display, "points": score.points as Any, "first": true,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: detail),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('dailies:firstscore', { detail: \(json) }))")
+    }
+
     // MARK: messages from the web app (web/src/native.js)
 
     fileprivate func handle(_ body: Any) {
