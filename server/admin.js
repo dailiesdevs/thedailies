@@ -4,7 +4,8 @@ import bcrypt from 'bcryptjs'
 import { q } from './db.js'
 import { requireAuth, requireAdmin, deleteUser, isAdmin } from './auth.js'
 import { GAMES, CATEGORIES } from './parsers.js'
-import { isCategoryHidden, setCategoryHidden, isGameSwitchedOff, setGameHidden } from './categories.js'
+import { isCategoryHidden, setCategoryHidden, isGameSwitchedOff, isGameHidden, setGameHidden, isNewGame, newUntil, isTrending, setGameNew, setGameTrending } from './categories.js'
+import { todayISO, isValidISODate } from './util.js'
 import { allRules, checkRules, saveRules, resetRules } from './points.js'
 import { revokeSessions } from './account.js'
 
@@ -55,6 +56,47 @@ adminRouter.put('/games/:id', async (req, res) => {
   await setGameHidden(game.id, hidden, req.user.username)
   console.log(`admin: ${req.user.username} ${hidden ? 'hid' : 'showed'} ${game.name}`)
   res.json({ ok: true, id: game.id, hidden })
+})
+
+// ---------- New and Trending ----------
+// The groups at the top of Today. Every game with whether it's in each, when New ends, and how many
+// scores it got in the last 7 days (to help pick what's trending). Empty groups don't show.
+adminRouter.get('/spotlight', async (req, res) => {
+  const today = todayISO(req.user.tz)
+  const { rows } = await q(
+    `SELECT game_id, COUNT(*)::int AS plays, COUNT(DISTINCT user_id)::int AS players FROM submissions
+     WHERE puzzle_date > (CURRENT_DATE - 7) GROUP BY game_id`
+  )
+  const plays = Object.fromEntries(rows.map((r) => [r.game_id, r]))
+  res.json({
+    today,
+    games: GAMES.map((g) => ({
+      id: g.id, name: g.name, emoji: g.emoji, category: g.category, hidden: isGameHidden(g.id),
+      bonusDay: g.bonusDay ?? null,
+      isNew: isNewGame(g.id, today), newUntil: newUntil(g.id), trending: isTrending(g.id),
+      plays: plays[g.id]?.plays ?? 0, players: plays[g.id]?.players ?? 0,
+    })),
+  })
+})
+
+adminRouter.put('/games/:id/new', async (req, res) => {
+  const game = GAMES.find((g) => g.id === req.params.id)
+  if (!game) return res.status(404).json({ error: 'No such game' })
+  const on = req.body?.on === true
+  const until = req.body?.until || null
+  if (until && !isValidISODate(until)) return res.status(400).json({ error: 'That end date isn’t a real day.' })
+  await setGameNew(game.id, on, until, req.user.username)
+  console.log(`admin: ${req.user.username} ${on ? `put ${game.name} in New${until ? ` until ${until}` : ''}` : `took ${game.name} out of New`}`)
+  res.json({ ok: true })
+})
+
+adminRouter.put('/games/:id/trending', async (req, res) => {
+  const game = GAMES.find((g) => g.id === req.params.id)
+  if (!game) return res.status(404).json({ error: 'No such game' })
+  const on = req.body?.on === true
+  await setGameTrending(game.id, on, req.user.username)
+  console.log(`admin: ${req.user.username} ${on ? 'put' : 'took'} ${game.name} ${on ? 'in' : 'out of'} Trending`)
+  res.json({ ok: true })
 })
 
 adminRouter.put('/categories/:id', async (req, res) => {

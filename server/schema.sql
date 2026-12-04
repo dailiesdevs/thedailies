@@ -176,6 +176,11 @@ CREATE TABLE IF NOT EXISTS game_settings (
   updated_by TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- The New and Trending groups at the top of Today (Admin › New and Trending). is_new NULL means
+-- the game's `newUntil` in parsers.js decides; new_until (YYYY-MM-DD) ends New by itself.
+ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS is_new BOOLEAN;
+ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS new_until TEXT;
+ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS trending BOOLEAN NOT NULL DEFAULT false;
 
 -- The evening reminder, once per player per day in their own time zone.
 CREATE TABLE IF NOT EXISTS push_user_reminders (

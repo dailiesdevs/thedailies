@@ -675,6 +675,12 @@ body:has(.tile.dragging) { cursor: grabbing; user-select: none; -webkit-user-sel
 .admingame .offtag { margin-left: 6px; font-size: 11px; font-weight: 800; text-decoration: none; display: inline-block; }
 .admincats li.hidden .admingame { opacity: 0.6; }
 .admingame:disabled { cursor: progress; }
+.admingame.picked { background: var(--yellow); }
+.spotchip:not(.picked) { opacity: 0.75; }
+.spothead { margin: 14px 0 6px; }
+.spotuntil { display: block; margin-bottom: 8px; }
+.spotuntil input { font: inherit; }
+.linkbtn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .hiddentag {
   display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; margin-left: 8px;
   background: var(--lilac); border: 2px solid var(--ink); border-radius: 10px; white-space: nowrap;

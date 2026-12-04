@@ -5,7 +5,7 @@ import { circleIds } from './friends.js'
 import { CATEGORIES, gameById, detect, expectedDate } from './parsers.js'
 import { buildBoards } from './scoring.js'
 import { allRules, pointsFor } from './points.js'
-import { isGameHidden, visibleGames, visibleCategories, visibleRows } from './categories.js'
+import { isGameHidden, isNewGame, isTrending, visibleGames, visibleCategories, visibleRows } from './categories.js'
 import { bonusLinks } from './bonus.js'
 import { todayISO, daysApart, isValidISODate, secondsToClock } from './util.js'
 
@@ -18,15 +18,15 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 
 submissionsRouter.get('/games', async (req, res) => {
   // a bonus puzzle only on its day of the week (the player's own today), linked straight to this
-  // week's puzzle; `isNew` puts a game in the New group at the top of Today until its `newUntil`
+  // week's puzzle; `isNew` and `isTrending` put it in the New and Trending groups at the top of Today
   const today = todayISO(req.user.tz)
   const day = weekday(today)
   const games = visibleGames().filter((g) => g.bonusDay == null || g.bonusDay === day)
   const links = await bonusLinks(games, today)
   res.json({
-    games: games.map(({ id, category, name, emoji, color, url, metricLabel, better, manual, note, embed, paid, newUntil }) => ({
+    games: games.map(({ id, category, name, emoji, color, url, metricLabel, better, manual, note, embed, paid }) => ({
       id, category, name, emoji, color, url: links[id] ?? url, metricLabel, better, manual, note, embed: !!embed, paid: paid ?? null,
-      isNew: newUntil != null && today <= newUntil,
+      isNew: isNewGame(id, today), isTrending: isTrending(id),
     })),
     categories: visibleCategories(),
   })

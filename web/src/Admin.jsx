@@ -6,10 +6,87 @@ import { api } from './api.js'
 export default function Admin() {
   return (
     <div className="admin">
+      <SpotlightAdmin />
       <CategoriesAdmin />
       <ScoringEditor />
       <SuggestionsAdmin />
       <UsersAdmin />
+    </div>
+  )
+}
+
+// The New and Trending groups at the top of Today: tap a game to put it in or take it out. A group
+// with no games doesn't show. New can end by itself on a day; Trending shows each game's scores in
+// the last 7 days to help pick.
+function SpotlightAdmin() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(null)
+  const [until, setUntil] = useState('') // the end day for games put in New from here on
+  const load = () => api.get('/admin/spotlight').then(setData).catch((err) => setError(err.message))
+  useEffect(() => {
+    load()
+  }, [])
+
+  const save = async (key, path, body) => {
+    setBusy(key)
+    setError(null)
+    try {
+      await api.put(path, body)
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+  const games = (data?.games ?? []).filter((g) => !g.hidden)
+  const byPlays = [...games].sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name))
+  const shortDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const chip = (g, on, key, onClick, extra) => (
+    <button
+      key={g.id}
+      className={`admingame spotchip${on ? ' picked' : ''}`}
+      aria-pressed={on}
+      onClick={onClick}
+      disabled={busy === key}
+    >
+      {g.emoji} {g.name}
+      {extra && <span className="offtag">{extra}</span>}
+    </button>
+  )
+
+  return (
+    <div className="card">
+      <h3 className="sectiontitle">✨ New and 🔥 Trending</h3>
+      <p className="hint small">
+        Tap a game to put it in the group at the top of everyone’s Today, or tap again to take it out. It stays in
+        its own category too, and a group with nothing in it doesn’t show. Bonus puzzles only show on their day.
+      </p>
+      {error && <div className="flash err">{error}</div>}
+      {!data && !error && <div className="hint">loading…</div>}
+      {data && (
+        <>
+          <h4 className="spothead">✨ New</h4>
+          <label className="hint small spotuntil">
+            Games you add leave New by themselves on{' '}
+            <input type="date" value={until} min={data.today} onChange={(e) => setUntil(e.target.value)} />{' '}
+            {until ? <button className="linkbtn" onClick={() => setUntil('')}>never mind</button> : '(blank: until you take them out)'}
+          </label>
+          <div className="admingames">
+            {games.map((g) => chip(g, g.isNew, `new:${g.id}`,
+              () => save(`new:${g.id}`, `/admin/games/${g.id}/new`, { on: !g.isNew, until: until || null }),
+              g.isNew && g.newUntil ? `until ${shortDay(g.newUntil)}` : null))}
+          </div>
+          <h4 className="spothead">🔥 Trending</h4>
+          <p className="hint small">Most played this week first.</p>
+          <div className="admingames">
+            {byPlays.map((g) => chip(g, g.trending, `hot:${g.id}`,
+              () => save(`hot:${g.id}`, `/admin/games/${g.id}/trending`, { on: !g.trending }),
+              `${g.plays} score${g.plays === 1 ? '' : 's'} · ${g.players} player${g.players === 1 ? '' : 's'}`))}
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -43,6 +43,8 @@ struct Game: Decodable, Identifiable, Hashable {
     let paid: Paid?
     /// Added lately: also shown in the New group at the top of Today (servers before it say nothing)
     let isNew: Bool?
+    /// Picked by an admin: also shown in the Trending group at the top of Today
+    let isTrending: Bool?
 
     var playURL: URL? { URL(string: url) }
     var acceptsManual: Bool { manual ?? false }

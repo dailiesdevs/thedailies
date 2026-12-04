@@ -132,7 +132,7 @@ struct TodayView: View {
                 Section {
                     if filtering || !model.isCollapsed(group) {
                         ForEach(group.games) { row($0) }
-                            .onMove(perform: filtering || group.id == "new" ? nil : { from, to in
+                            .onMove(perform: filtering || TodayModel.spotlight.contains(group.id) ? nil : { from, to in
                                 Haptic.tap() // dropped in place
                                 model.move(in: group.id, from: from, to: to)
                             })
@@ -201,8 +201,8 @@ struct TodayView: View {
                 HStack(spacing: 8) {
                     HeroIcon("chevron-right", size: 14)
                         .rotationEffect(.degrees(open ? 90 : 0))
-                    HeroIcon(group.icon, filled: group.id == "favorites" || group.id == "new")
-                        .foregroundStyle(group.id == "favorites" || group.id == "new" ? Color.sun : Color.ink)
+                    HeroIcon(group.icon, filled: group.id == "favorites" || TodayModel.spotlight.contains(group.id))
+                        .foregroundStyle(group.id == "favorites" || TodayModel.spotlight.contains(group.id) ? Color.sun : Color.ink)
                     Text(group.title).oneLine()
                     Text("\(group.games.count)")
                         .font(.caption.weight(.bold))
