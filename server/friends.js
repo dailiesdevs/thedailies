@@ -115,6 +115,34 @@ friendsRouter.delete('/:userId', async (req, res) => {
 // request doesn't reveal theirs), most mutual friends first, leaving out anyone I already have a
 // friendship or request with and anyone I closed. ?via=<friend id> keeps to that friend's friends,
 // for the list right after adding them.
+// Find friends from the phone's contacts (iPhone, with the player's permission): the app sends the
+// SHA-256 of each contact email (trimmed, lowercased); we answer with the players whose confirmed
+// email matches, and nothing sent is stored or logged. Only confirmed emails count, so nobody can be
+// found by an address they haven't proven is theirs.
+friendsRouter.post('/match', async (req, res) => {
+  const hashes = [...new Set((Array.isArray(req.body?.hashes) ? req.body.hashes : [])
+    .map((h) => String(h).toLowerCase())
+    .filter((h) => /^[0-9a-f]{64}$/.test(h)))].slice(0, 5000)
+  if (!hashes.length) return res.json({ players: [] })
+  const { rows } = await q(
+    `SELECT u.id, u.username,
+       f.status, f.requested_by
+     FROM users u
+     LEFT JOIN friendships f ON (f.user_a = LEAST(u.id, $2) AND f.user_b = GREATEST(u.id, $2))
+     WHERE u.email IS NOT NULL AND u.email_verified_at IS NOT NULL AND u.id <> $2
+       AND encode(sha256(convert_to(lower(trim(u.email)), 'UTF8')), 'hex') = ANY($1)
+     ORDER BY u.username LIMIT 200`,
+    [hashes, req.user.id]
+  )
+  res.json({
+    players: rows.map((r) => ({
+      id: r.id, username: r.username,
+      // none | friends | sent (I asked) | received (they asked me)
+      status: !r.status ? 'none' : r.status === 'accepted' ? 'friends' : r.requested_by === req.user.id ? 'sent' : 'received',
+    })),
+  })
+})
+
 friendsRouter.get('/suggestions', async (req, res) => {
   const me = req.user.id
   const via = Number.isInteger(Number(req.query.via)) && req.query.via ? Number(req.query.via) : null

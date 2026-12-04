@@ -15,6 +15,8 @@ struct TodayView: View {
     /// The Arrange groups sheet (from a group's ⠿ handle).
     @State private var arranging = false
     var goToFriends: () -> Void = {}
+    /// Start here closed with ✕, for this account (it also goes by itself after the first score)
+    @AppStorage("dailies.startHereClosedBy") private var startHereClosedBy = ""
 
     private var searchText: String { query.trimmingCharacters(in: .whitespaces).lowercased() }
     private var filtering: Bool { !searchText.isEmpty || only != "all" }
@@ -103,6 +105,16 @@ struct TodayView: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+
+            if model.played == false, model.isToday, let starter = model.starterGame,
+               startHereClosedBy != AppSession.shared.username {
+                StartHereCard(game: starter, play: { model.play(starter) },
+                              close: { withAnimation(.snappy) { startHereClosedBy = AppSession.shared.username ?? "" } })
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .transition(.opacity)
+            }
 
             if let board = model.board {
                 CrownCard(board: board, model: model, goToFriends: goToFriends,
@@ -758,6 +770,47 @@ private struct DragDots: View {
             }
         }
         .foregroundStyle(Color.ink.opacity(0.6))
+    }
+}
+
+/// For a new player, until their first score: what to do, and one game to start with, so Today
+/// isn't a wall of choices.
+private struct StartHereCard: View {
+    let game: Game
+    let play: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Start here").font(.brand(.headline, .heavy)).oneLine()
+                Spacer()
+                Button(action: close) {
+                    HeroIcon("x-mark", size: 16).frame(width: 44, height: 32)
+                }
+                .accessibilityLabel("Close start here")
+            }
+            Text("Play a game and your score saves itself when you finish. Then it\u{2019}s on the board.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                Haptic.tap(.medium)
+                play()
+            } label: {
+                HStack(spacing: 10) {
+                    GameAvatar(game: game, size: 30)
+                    Text("Play \(game.name)").font(.brand(.headline, .heavy)).oneLine()
+                }
+                .foregroundStyle(Color.onAccent)
+                .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(.pressIn(.sun, weight: 2.5, shadow: 4))
+        }
+        .foregroundStyle(Color.ink)
+        .padding(16)
+        .chunkyCard(.surface)
+        .padding(.trailing, 4)
     }
 }
 #endif

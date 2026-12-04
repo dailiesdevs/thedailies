@@ -64,7 +64,9 @@ final class OnboardingState {
 /// Three pages for new players: what The Dailies is, how a score gets in (the step people miss),
 /// and friends. Skip any time.
 struct OnboardingView: View {
-    var goToFriends: () -> Void
+    /// The intro's ending: play the first game (Wordle, see TodayModel.starterGame), or find friends
+    var playFirst: () -> Void
+    var findFriends: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG
@@ -105,9 +107,14 @@ struct OnboardingView: View {
             VStack(spacing: 10) {
                 Button {
                     Haptic.tap(.medium)
-                    if page < pages - 1 { withAnimation(reduceMotion ? nil : .snappy) { page += 1 } } else { dismiss() }
+                    if page < pages - 1 {
+                        withAnimation(reduceMotion ? nil : .snappy) { page += 1 }
+                    } else {
+                        dismiss()
+                        playFirst()
+                    }
                 } label: {
-                    Text(page < pages - 1 ? "Next" : "Start playing")
+                    Text(page < pages - 1 ? "Next" : TodayModel.shared.starterGame.map { "Play \($0.name)" } ?? "Start playing")
                         .font(.brand(.headline, .heavy))
                         .foregroundStyle(Color.onAccent)
                         .frame(maxWidth: .infinity, minHeight: 52)
@@ -117,7 +124,7 @@ struct OnboardingView: View {
                     Button {
                         Haptic.tap()
                         dismiss()
-                        goToFriends()
+                        findFriends()
                     } label: {
                         Label("Add friends first", hero: "user-plus", size: 18)
                             .font(.brand(.subheadline, .heavy))
@@ -239,84 +246,88 @@ private struct OnboardPage<Art: View>: View {
 }
 
 /// A player's first score ever: their score and points with a little burst of squares, then
-/// friends (onboarding research: ask for friends after the first win, not before). Shown as a
-/// sheet once the game window has closed.
+/// friends (onboarding research: ask for friends after the first win, not before). Drawn over the
+/// app (RootView), not as a sheet, so it can't be lost to another sheet that's still closing (Add
+/// score's), and only once the game window has closed.
 struct FirstScoreView: View {
     let score: SubmissionResult
-    @Environment(\.dismiss) private var dismiss
+    var close: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
-    private var inviteURL: URL? {
-        guard let me = AppSession.shared.username else { return nil }
-        return URL(string: Server.current.baseURL.absoluteString + "/?add=\(me)")
-    }
-
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer(minLength: 0)
-            ZStack {
-                if !reduceMotion { Burst(go: shown) }
-                Text(score.emoji)
-                    .font(.system(size: 64))
-                    .scaleEffect(shown || reduceMotion ? 1 : 0.3)
-            }
-            .frame(height: 120)
-            VStack(spacing: 10) {
-                Text("Your first score is in!").font(.brand(.title2, .heavy)).foregroundStyle(Color.ink).oneLine(.center)
-                HStack(spacing: 8) {
-                    Text("\(score.gameName) \(score.display)").font(.brand(.headline, .bold)).foregroundStyle(Color.ink).oneLine()
-                    if let points = score.points {
-                        Text("+\(points) pts")
-                            .font(.brand(.subheadline, .heavy))
-                            .foregroundStyle(Color.onAccent)
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Color.sun, in: Capsule())
-                            .overlay(Capsule().stroke(Color.ink, lineWidth: 2))
-                            .fixedSize()
-                    }
+        ZStack {
+            Color.black.opacity(shown ? 0.35 : 0).ignoresSafeArea()
+                .onTapGesture { finish() }
+            VStack(spacing: 16) {
+                ZStack {
+                    if !reduceMotion { Burst(go: shown) }
+                    Text(score.emoji)
+                        .font(.system(size: 60))
+                        .scaleEffect(shown || reduceMotion ? 1 : 0.3)
                 }
-                Text("You\u{2019}re on today\u{2019}s board. Play more games to go for the crown, and bring friends so there\u{2019}s someone to beat.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 320)
-            }
-            Spacer(minLength: 0)
-            VStack(spacing: 10) {
-                if let inviteURL {
-                    ShareLink(item: inviteURL,
-                              message: Text("I just put my \(score.gameName) on The Dailies. Add me and let\u{2019}s see who wins today:")) {
-                        Label("Invite friends", hero: "user-plus", size: 18)
+                .frame(height: 100)
+                VStack(spacing: 10) {
+                    Text("Your first score is in!").font(.brand(.title2, .heavy)).foregroundStyle(Color.ink).oneLine(.center)
+                    HStack(spacing: 8) {
+                        Text("\(score.gameName) \(score.display)").font(.brand(.headline, .bold)).foregroundStyle(Color.ink).oneLine()
+                        if let points = score.points {
+                            Text("+\(points) pts")
+                                .font(.brand(.subheadline, .heavy))
+                                .foregroundStyle(Color.onAccent)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(Color.sun, in: Capsule())
+                                .overlay(Capsule().stroke(Color.ink, lineWidth: 2))
+                                .fixedSize()
+                        }
+                    }
+                    Text("You\u{2019}re on today\u{2019}s board. Play more games to go for the crown, and bring friends so there\u{2019}s someone to beat.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: 10) {
+                    Button {
+                        Haptic.tap(.medium)
+                        finish()
+                        Task { try? await Task.sleep(for: .milliseconds(350)); FindFriends.shared.start() }
+                    } label: {
+                        Label("Find friends", hero: "user-plus", size: 18)
                             .font(.brand(.headline, .heavy))
                             .foregroundStyle(Color.onAccent)
-                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .frame(maxWidth: .infinity, minHeight: 50)
                     }
                     .buttonStyle(.pressIn(.sun, weight: 2.5, shadow: 4))
-                    .simultaneousGesture(TapGesture().onEnded { Haptic.tap(.medium) })
+                    Button {
+                        Haptic.tap()
+                        finish()
+                    } label: {
+                        Text("Keep playing")
+                            .font(.brand(.subheadline, .heavy))
+                            .foregroundStyle(Color.ink)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                    }
+                    .buttonStyle(.pressIn(.surface, weight: 2, shadow: 3))
                 }
-                Button {
-                    Haptic.tap()
-                    dismiss()
-                } label: {
-                    Text("Keep playing")
-                        .font(.brand(.subheadline, .heavy))
-                        .foregroundStyle(Color.ink)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                }
-                .buttonStyle(.pressIn(.surface, weight: 2, shadow: 3))
             }
-            .padding(.bottom, 12)
+            .padding(22)
+            .frame(maxWidth: 380)
+            .chunkyCard(.surface)
+            .padding(.horizontal, 20)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.9)
+            .opacity(shown ? 1 : 0)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .accessibilityAddTraits(.isModal)
         .onAppear {
             Haptic.success()
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.45)) { shown = true }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.4)) { shown = true }
         }
+    }
+
+    private func finish() {
+        withAnimation(.easeOut(duration: 0.2)) { shown = false }
+        Task { try? await Task.sleep(for: .milliseconds(220)); close() }
     }
 }
 

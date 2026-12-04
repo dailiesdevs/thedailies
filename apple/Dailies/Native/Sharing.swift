@@ -14,6 +14,13 @@ enum Sharing {
         run { try await DailiesAPI.shared.shareText(path: "/api/share/crown" + (date.map { "?date=\($0)" } ?? "")) }
     }
 
+    /// My invite link with a line about it (opening it and signing in sends me a friend request)
+    static func shareInvite() {
+        guard let me = AppSession.shared.username,
+              let url = URL(string: Server.current.baseURL.absoluteString + "/?add=\(me)") else { return }
+        present("Play the daily games with me on The Dailies, the leaderboard for Wordle, Connections and more: \(url.absoluteString)")
+    }
+
     private static func run(_ fetch: @escaping () async throws -> String) {
         Task {
             do {

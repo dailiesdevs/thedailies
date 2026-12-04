@@ -12,6 +12,25 @@ import { track } from './track.js'
 
 const WELCOME_KEY = (username) => `dailies.welcome.${username}`
 
+/** Shares my invite link: the share sheet on phones, else copied. 'shared' | 'copied' | 'failed' */
+export async function shareInvite(username, text = 'Play the daily games with me on The Dailies, the leaderboard for Wordle, Connections and more:') {
+  const link = `${import.meta.env.PROD ? 'https://www.thedailies.lol' : window.location.origin}/?add=${username}`
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ text, url: link })
+      return 'shared'
+    } catch (err) {
+      if (err.name === 'AbortError') return 'shared'
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${link}`)
+    return 'copied'
+  } catch {
+    return 'failed'
+  }
+}
+
 export function welcomeSeen(username) {
   try {
     return localStorage.getItem(WELCOME_KEY(username)) === 'seen'
@@ -62,7 +81,7 @@ const PAGES = [
   },
 ]
 
-export function Welcome({ username, onDone, onFriends }) {
+export function Welcome({ username, starter, onDone, onPlay, onFriends }) {
   const [page, setPage] = useState(0)
   const primary = useRef(null)
   useEffect(() => {
@@ -98,8 +117,16 @@ export function Welcome({ username, onDone, onFriends }) {
             <button key={i} className={i === page ? 'on' : ''} aria-label={`Page ${i + 1}`} onClick={() => setPage(i)} />
           ))}
         </div>
-        <button ref={primary} className="btn welcome-next" onClick={() => (last ? close('play') : setPage(page + 1))}>
-          {last ? 'Play your first game' : 'Next'}
+        <button
+          ref={primary}
+          className="btn welcome-next"
+          onClick={(e) => {
+            if (!last) return setPage(page + 1)
+            close('play')
+            if (starter) onPlay(starter, e)
+          }}
+        >
+          {last ? (starter ? `Play ${starter.name}` : 'Start playing') : 'Next'}
         </button>
         {last && (
           <button className="linklike welcome-friends" onClick={() => { close('friends'); onFriends() }}>
@@ -127,20 +154,8 @@ export function FirstScore({ score, username, onClose }) {
   const link = `${import.meta.env.PROD ? 'https://www.thedailies.lol' : window.location.origin}/?add=${username}`
   const invite = async () => {
     track('First score: invite')
-    const text = `I just put my ${score.gameName} on The Dailies. Add me and let’s see who wins today:`
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      try {
-        return await navigator.share({ text, url: link })
-      } catch (err) {
-        if (err.name === 'AbortError') return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(`${text} ${link}`)
-      setCopied(true)
-    } catch {
-      setCopied(null)
-    }
+    const how = await shareInvite(username, `I just put my ${score.gameName} on The Dailies. Add me and let’s see who wins today:`)
+    setCopied(how === 'copied' ? true : how === 'failed' ? null : false)
   }
 
   return (

@@ -9,6 +9,8 @@ final class TodayModel {
 
     private(set) var games: [Game] = []
     private(set) var categories: [GameCategory] = []
+    /// Whether I've ever saved a score: until then Today shows Start here (nil: the server didn't say)
+    var played: Bool?
     private(set) var board: Board?
     private(set) var prefs = Prefs()
     /// Which standings the crown card shows: "all" or a category id.
@@ -103,8 +105,10 @@ final class TodayModel {
         loading = true
         defer { loading = false }
         do {
-            if games.isEmpty {
-                (games, categories) = try await DailiesAPI.shared.games()
+            if games.isEmpty || played == false {
+                let loaded = try await DailiesAPI.shared.gamesAndPlayed()
+                (games, categories) = (loaded.games, loaded.categories)
+                played = loaded.played
                 GameHosts.learn(games)
             }
             async let b = DailiesAPI.shared.board(date: date)
@@ -274,6 +278,11 @@ final class TodayModel {
         } catch let e as DailiesError {
             SubmissionQueue.shared.show(.err, e.message)
         } catch {}
+    }
+
+    /// The game to start with on Start here and the intro's last page: the quickest well-known one
+    var starterGame: Game? {
+        ["wordle", "connections", "queens", "worldle"].lazy.compactMap { id in self.games.first { $0.id == id } }.first
     }
 
     func play(_ game: Game) {

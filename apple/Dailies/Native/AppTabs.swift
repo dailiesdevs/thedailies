@@ -15,6 +15,7 @@ struct AppTabs: View {
     @State private var profile = ProfileSheet.shared
     @State private var invite = InviteLink.shared
     @State private var onboarding = OnboardingState.shared
+    @State private var findFriends = FindFriends.shared
 
     var body: some View {
         TabView(selection: $selection) {
@@ -58,8 +59,22 @@ struct AppTabs: View {
             while onboarding.showing { try? await Task.sleep(for: .milliseconds(500)) }
             await push.registerIfAllowed()
         }
+        .sheet(isPresented: $findFriends.showing) { FindFriendsSheet() }
         .fullScreenCover(isPresented: $onboarding.showing) {
-            OnboardingView(goToFriends: { selection = .friends })
+            OnboardingView(
+                playFirst: {
+                    // once the intro has slid away, so the game window has somewhere to open
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        if let game = TodayModel.shared.starterGame { TodayModel.shared.play(game) }
+                    }
+                },
+                findFriends: {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        FindFriends.shared.start()
+                    }
+                })
         }
         // an invite link: send the request (or accept theirs) and show Friends
         .onChange(of: invite.pending, initial: true) { _, name in

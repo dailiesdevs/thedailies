@@ -23,8 +23,12 @@ submissionsRouter.get('/games', async (req, res) => {
   const today = todayISO(req.user.tz)
   const day = weekday(today)
   const games = visibleGames().filter((g) => g.bonusDay == null || g.bonusDay === day)
-  const links = await bonusLinks(games, today)
+  const [links, played] = await Promise.all([
+    bonusLinks(games, today),
+    q('SELECT 1 FROM submissions WHERE user_id = $1 LIMIT 1', [req.user.id]).then((r) => r.rows.length > 0),
+  ])
   res.json({
+    played, // any score ever: the iPhone's Start here card shows until the first one
     games: games.map(({ id, category, name, emoji, color, url, metricLabel, better, manual, note, embed, paid }) => ({
       id, category, name, emoji, color, url: links[id] ?? url, metricLabel, better, manual, note, embed: !!embed, paid: paid ?? null,
       isNew: isNewGame(id, today), isTrending: isTrending(id),

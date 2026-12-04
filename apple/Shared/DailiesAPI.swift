@@ -54,6 +54,13 @@ struct Game: Decodable, Identifiable, Hashable {
     var acceptsManual: Bool { manual ?? false }
 }
 
+/// A player found in my contacts. `status`: none, friends, sent (I asked) or received (they asked).
+struct ContactMatch: Decodable, Identifiable, Hashable {
+    let id: Int
+    let username: String
+    var status: String
+}
+
 /// A group of games on Today (NYT, LinkedIn, Geography, ...), each with its own crown.
 struct GameCategory: Decodable, Identifiable, Hashable {
     let id: String
@@ -318,10 +325,9 @@ actor DailiesAPI {
     private struct SubmissionBody: Decodable { let submission: SubmissionResult }
     private struct MeBody: Decodable { let user: User }
     private struct ErrorBody: Decodable { let error: String }
-    private struct GamesBody: Decodable { let games: [Game]; let categories: [GameCategory]? }
+    private struct GamesBody: Decodable { let games: [Game]; let categories: [GameCategory]?; let played: Bool? }
     private struct TokenBody: Decodable { let token: String; let id: Int? }
 
-    /// `auto`: the app caught and saved it by itself (ResultCatcher), for Admin › Stats
     /// Which app is asking, for Admin › Stats (server/stats.js clientOf)
     static let client: String = {
         #if os(macOS)
@@ -331,6 +337,7 @@ actor DailiesAPI {
         #endif
     }()
 
+    /// `auto`: the app caught and saved it by itself (ResultCatcher), for Admin › Stats
     func submit(text: String, auto: Bool = false) async throws -> SubmissionResult {
         let data = try await send("/api/submissions", method: "POST", json: auto ? ["text": text, "auto": true] : ["text": text])
         return try decode(SubmissionBody.self, data).submission
@@ -341,8 +348,20 @@ actor DailiesAPI {
     }
 
     func games() async throws -> (games: [Game], categories: [GameCategory]) {
+        let (games, categories, _) = try await gamesAndPlayed()
+        return (games, categories)
+    }
+
+    /// The games, plus whether I've ever saved a score (`nil` from servers before it was sent)
+    func gamesAndPlayed() async throws -> (games: [Game], categories: [GameCategory], played: Bool?) {
         let body = try decode(GamesBody.self, try await send("/api/submissions/games"))
-        return (body.games, body.categories ?? [])
+        return (body.games, body.categories ?? [], body.played)
+    }
+
+    /// Players among my contacts: the SHA-256 of each contact email (server/friends.js /match)
+    func matchContacts(hashes: [String]) async throws -> [ContactMatch] {
+        struct Body: Decodable { let players: [ContactMatch] }
+        return try decode(Body.self, try await send("/api/friends/match", method: "POST", json: ["hashes": hashes])).players
     }
 
     func scoring() async throws -> ScoringTable {

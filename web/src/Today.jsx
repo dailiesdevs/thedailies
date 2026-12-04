@@ -7,7 +7,7 @@ import GamePanel from './GamePanel.jsx'
 import PasteDock from './PasteDock.jsx'
 import ScoringInfo from './ScoringInfo.jsx'
 import Suggestions from './Suggestions.jsx'
-import { Welcome, FirstScore, welcomeSeen } from './Welcome.jsx'
+import { Welcome, FirstScore, welcomeSeen, shareInvite } from './Welcome.jsx'
 
 function shiftDate(iso, days) {
   const d = new Date(iso + 'T12:00:00Z')
@@ -537,8 +537,15 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone, onGoFrien
       {welcome && (
         <Welcome
           username={me.username}
+          starter={STARTERS.map((id) => games.find((g) => g.id === id)).find(Boolean)}
           onDone={() => setWelcome(false)}
-          onFriends={() => onGoFriends?.()}
+          onPlay={startGame}
+          onFriends={async () => {
+            // straight to sharing the invite (a browser can't see contacts); Friends only if that fails
+            const how = await shareInvite(me.username)
+            if (how === 'copied') setFlash({ kind: 'ok', msg: 'Your invite link is copied. Send it to friends ✓' })
+            if (how === 'failed') onGoFriends?.()
+          }}
         />
       )}
       {firstScore && !welcome && (

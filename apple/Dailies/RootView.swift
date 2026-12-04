@@ -16,19 +16,21 @@ struct RootView: View {
             // native screens; the web view only backs the sections that aren't native yet
             #if os(iOS)
             switch session.state {
-            case .signedIn:
-                AppTabs()
-                    // the first score ever, once the game window has closed back to Today
-                    .sheet(item: Binding(get: { game == nil ? queue.firstScore : nil },
-                                         set: { if $0 == nil { queue.firstScore = nil } })) { score in
-                        FirstScoreView(score: score)
-                    }
+            case .signedIn: AppTabs()
             case .signedOut: SignInView()
             }
             #else
             MacRootView() // the website, its own sign-in page included
             #endif
             BannerOverlay(banner: queue.banner, dismiss: { queue.dismiss($0) }, share: shareScore)
+            #if os(iOS)
+            // the first score ever, once the game window has closed back to Today
+            if let score = queue.firstScore, game == nil, session.username != nil {
+                FirstScoreView(score: score) { queue.firstScore = nil }
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
+            #endif
             #if DEBUG
             // -dailiesScreenshots YES hides it for App Store screenshots
             if !UserDefaults.standard.bool(forKey: "dailiesScreenshots") { debugButton }

@@ -48,6 +48,8 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # Add friends (FindFriends.swift): contact emails are checked against players, never saved
+        INFOPLIST_KEY_NSContactsUsageDescription: "To show which of your contacts already play on The Dailies. Your contacts aren’t saved."
         # export DAILIES_PUSH=-Push before generating to sign with push notifications, which
         # need a paid Apple Developer Program team (a personal team can't sign them)
         CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Dailies/Dailies-iOS${DAILIES_PUSH}.entitlements
