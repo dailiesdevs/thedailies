@@ -10,6 +10,8 @@ final class SubmissionQueue {
     static let shared = SubmissionQueue()
 
     private(set) var banner: Banner?
+    /// The player's first score ever, just saved: RootView celebrates it once the game has closed.
+    var firstScore: SubmissionResult?
     /// Called after each successful save (the app reloads the board).
     @ObservationIgnored var onSaved: (() -> Void)?
 
@@ -62,6 +64,7 @@ final class SubmissionQueue {
                 // offers Share
                 banner = Banner(kind: .ok, text: result.savedText, saved: true,
                                 shareGameId: item.auto == true ? nil : result.gameId)
+                if result.first == true { firstScore = result }
                 onSaved?()
             } catch let error as DailiesError {
                 switch error {

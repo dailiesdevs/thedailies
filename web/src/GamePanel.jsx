@@ -40,7 +40,7 @@ export default function GamePanel({ game, onClose, onSaved }) {
       setFlash({ kind: 'ok', msg: `${d.submission.emoji} ${d.submission.gameName} ${d.submission.display} saved ✓` })
       setText('')
       setManual(false)
-      onSaved()
+      onSaved(d.submission)
       closeTimer.current = setTimeout(onClose, 1500) // back to the board after a moment to read it
     } catch (err) {
       setFlash({ kind: 'err', msg: err.message })

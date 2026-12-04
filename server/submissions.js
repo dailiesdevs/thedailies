@@ -128,16 +128,22 @@ submissionsRouter.post('/', async (req, res) => {
     })
   }
 
+  const points = pointsFor(gameId, metric)
   const { rows } = await q(
     `INSERT INTO submissions (user_id, game_id, puzzle_date, puzzle_number, metric, display, raw_text, verified, points, source, auto)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-    [req.user.id, gameId, puzzleDate, puzzleNumber, metric, display, rawText, verified, pointsFor(gameId, metric),
+    [req.user.id, gameId, puzzleDate, puzzleNumber, metric, display, rawText, verified, points,
       clientOf(req), req.body.auto === true]
   )
+  // `first`: the player's first score ever, which the website and app celebrate (and then suggest friends)
+  const { rows: count } = await q('SELECT COUNT(*)::int AS n FROM submissions WHERE user_id = $1', [req.user.id])
   const game = gameById[gameId]
   res.json({
     ok: true,
-    submission: { id: rows[0].id, gameId, gameName: game.name, emoji: game.emoji, display, puzzleDate, verified },
+    submission: {
+      id: rows[0].id, gameId, gameName: game.name, emoji: game.emoji, display, puzzleDate, verified,
+      points: points == null ? null : Math.round(points), first: count[0].n === 1,
+    },
   })
 })
 

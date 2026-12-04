@@ -132,7 +132,7 @@ export default function App() {
       <VerifyNotice />
       {tab !== 'you' && tab !== 'admin' && <AccountNudge me={me} onOpenProfile={() => setTab('you')} />}
 
-      {tab === 'today' && <Today me={me} focusGame={focusGame} onFocusDone={() => setFocusGame(null)} onOpenDay={(focus) => { setFeedFocus(focus); setTab('feed') }} />}
+      {tab === 'today' && <Today me={me} onGoFriends={() => setTab('friends')} focusGame={focusGame} onFocusDone={() => setFocusGame(null)} onOpenDay={(focus) => { setFeedFocus(focus); setTab('feed') }} />}
       {tab === 'feed' && <Feed me={me} onSeen={() => setUnseen(0)} focus={feedFocus} onFocused={() => setFeedFocus(null)} />}
       {tab === 'friends' && <Friends me={me} pendingAdd={pendingAdd} pendingShare={pendingShare} onPendingDone={consumePendingAdd} />}
       {tab === 'global' && <Global />}

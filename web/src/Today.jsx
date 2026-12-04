@@ -7,6 +7,7 @@ import GamePanel from './GamePanel.jsx'
 import PasteDock from './PasteDock.jsx'
 import ScoringInfo from './ScoringInfo.jsx'
 import Suggestions from './Suggestions.jsx'
+import { Welcome, FirstScore, welcomeSeen } from './Welcome.jsx'
 
 function shiftDate(iso, days) {
   const d = new Date(iso + 'T12:00:00Z')
@@ -26,19 +27,28 @@ function arrange(games, order) {
 const HOWTO_KEY = 'dailies.howto'
 const pasteKeys = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘V' : 'Ctrl+V'
 
-// For new players: the three steps, since "paste your result" isn't obvious the first time.
-function HowItWorks({ onClose }) {
+// For new players, until their first score (or they close it): the three steps, since "paste your
+// result" isn't obvious the first time, and one game to start with, so Today is never a blank wall
+// of choices.
+const STARTERS = ['wordle', 'connections', 'queens', 'worldle']
+function HowItWorks({ onClose, games, onStart }) {
+  const starter = STARTERS.map((id) => games.find((g) => g.id === id)).find(Boolean)
   return (
-    <div className="card howto" role="note" aria-label="How The Dailies works">
+    <div className="card howto" role="note" aria-label="Start here">
       <div className="howto-head">
-        <h3>How it works</h3>
-        <button className="iconbtn" aria-label="Close how it works" onClick={onClose}>✕</button>
+        <h3>Start here</h3>
+        <button className="iconbtn" aria-label="Close start here" onClick={onClose}>✕</button>
       </div>
       <ol>
         <li><b>Play</b> a game: tap <b>Play</b> on any game below.</li>
         <li>When you finish, tap the game's own <b>Share</b> or <b>Copy</b> button to copy your result.</li>
         <li>Come back and press <b>Paste</b> (bottom right) or {pasteKeys}. Your score lands on the board.</li>
       </ol>
+      {starter && (
+        <button className="btn small howto-start" onClick={(e) => onStart(starter, e)}>
+          {starter.emoji} Start with {starter.name} ↗
+        </button>
+      )}
       <p className="hint">Each result earns up to 100 points. Most points across the day wins the crown 👑</p>
     </div>
   )
@@ -58,7 +68,7 @@ function prettyDate(iso, today) {
   })
 }
 
-export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
+export default function Today({ me, onOpenDay, focusGame, onFocusDone, onGoFriends }) {
   const [games, setGames] = useState([])
   const [board, setBoard] = useState(null)
   const [date, setDate] = useState(null) // null until first load
@@ -68,6 +78,17 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
   const [playing, setPlaying] = useState(null) // game open in the embedded panel
   const closePanel = useCallback(() => setPlaying(null), [])
   const [backFrom, setBackFrom] = useState(null) // gameId to offer a paste for after a new-tab game
+  const [welcome, setWelcome] = useState(false) // the intro, for an account made in the last two days
+  const [firstScore, setFirstScore] = useState(null) // the first score ever just saved
+  useEffect(() => {
+    if (welcomeSeen(me.username)) return
+    api.get('/auth/profile').then((p) => {
+      if (Date.now() - new Date(p.createdAt).getTime() < 2 * 86400 * 1000) setWelcome(true)
+    }, () => {})
+  }, [me.username])
+  const saved = (submission) => {
+    if (submission?.first) setFirstScore(submission)
+  }
   // the "How it works" card, until it's closed or the first score is saved (on this browser)
   const [showHowTo, setShowHowTo] = useState(() => {
     try {
@@ -430,6 +451,7 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
     try {
       const d = await api.post('/submissions', { text: value })
       setFlash({ kind: 'ok', msg: `${d.submission.emoji} ${d.submission.gameName} — ${d.submission.display} added ✓`, shareGame: d.submission.gameId })
+      saved(d.submission)
       clearAway()
       finishHowTo() // they've got it
       load(null) // today, where the new score is
@@ -448,6 +470,7 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
     try {
       const d = await api.post('/submissions', { gameId, value })
       setFlash({ kind: 'ok', msg: `${d.submission.emoji} ${d.submission.gameName} — ${d.submission.display} added (manual)`, shareGame: d.submission.gameId })
+      saved(d.submission)
       load(date)
     } catch (err) {
       setFlash({ kind: 'err', msg: err.message })
@@ -457,6 +480,17 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
   const remove = async (id) => {
     await api.del(`/submissions/${id}`)
     load(date)
+  }
+
+  // Start here's button: the same as a game card's Play
+  const startGame = (game, e) => {
+    if (inApp) {
+      tellNative({ type: 'open', url: game.url, gameId: game.id, name: game.name, emoji: game.emoji, color: game.color })
+      return
+    }
+    if (game.embed && !(e.metaKey || e.ctrlKey || e.shiftKey)) return setPlaying(game)
+    leftForGame(game)
+    window.open(game.url, '_blank', 'noopener')
   }
 
   if (!board) return <div className="spin">loading…</div>
@@ -499,7 +533,17 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
         />
       )}
 
-      {showHowTo && isToday && <HowItWorks onClose={finishHowTo} />}
+      {showHowTo && isToday && <HowItWorks onClose={finishHowTo} games={games} onStart={startGame} />}
+      {welcome && (
+        <Welcome
+          username={me.username}
+          onDone={() => setWelcome(false)}
+          onFriends={() => onGoFriends?.()}
+        />
+      )}
+      {firstScore && !welcome && (
+        <FirstScore score={firstScore} username={me.username} onClose={() => setFirstScore(null)} />
+      )}
 
       {/* always at the top, even before anyone has played */}
       <div className="card crowncard">
@@ -675,7 +719,7 @@ export default function Today({ me, onOpenDay, focusGame, onFocusDone }) {
 
       <Suggestions />
 
-      {playing && <GamePanel game={playing} onClose={closePanel} onSaved={() => { finishHowTo(); load(null) }} />}
+      {playing && <GamePanel game={playing} onClose={closePanel} onSaved={(submission) => { finishHowTo(); saved(submission); load(null) }} />}
     </div>
   )
 }

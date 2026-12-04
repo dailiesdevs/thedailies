@@ -1,6 +1,6 @@
 import Foundation
 
-struct SubmissionResult: Decodable, Equatable {
+struct SubmissionResult: Decodable, Equatable, Identifiable {
     /// The saved score's id (for Undo); optional so older servers still decode.
     var id: Int? = nil
     let gameId: String
@@ -9,6 +9,10 @@ struct SubmissionResult: Decodable, Equatable {
     let display: String
     let puzzleDate: String
     let verified: Bool
+    /// Points it earned (0-100) and whether it's the player's first score ever (the app celebrates
+    /// it); optional so older servers still decode.
+    var points: Int? = nil
+    var first: Bool? = nil
 
     /// Banner text, e.g. "🌀 Wend 0:15 saved ✓".
     var savedText: String { "\(emoji) \(gameName) \(display) saved ✓" }

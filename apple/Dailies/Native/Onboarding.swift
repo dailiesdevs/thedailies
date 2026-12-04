@@ -237,4 +237,105 @@ private struct OnboardPage<Art: View>: View {
         .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.35)) { shown = true } }
     }
 }
+
+/// A player's first score ever: their score and points with a little burst of squares, then
+/// friends (onboarding research: ask for friends after the first win, not before). Shown as a
+/// sheet once the game window has closed.
+struct FirstScoreView: View {
+    let score: SubmissionResult
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    private var inviteURL: URL? {
+        guard let me = AppSession.shared.username else { return nil }
+        return URL(string: Server.current.baseURL.absoluteString + "/?add=\(me)")
+    }
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer(minLength: 0)
+            ZStack {
+                if !reduceMotion { Burst(go: shown) }
+                Text(score.emoji)
+                    .font(.system(size: 64))
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.3)
+            }
+            .frame(height: 120)
+            VStack(spacing: 10) {
+                Text("Your first score is in!").font(.brand(.title2, .heavy)).foregroundStyle(Color.ink).oneLine(.center)
+                HStack(spacing: 8) {
+                    Text("\(score.gameName) \(score.display)").font(.brand(.headline, .bold)).foregroundStyle(Color.ink).oneLine()
+                    if let points = score.points {
+                        Text("+\(points) pts")
+                            .font(.brand(.subheadline, .heavy))
+                            .foregroundStyle(Color.onAccent)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Color.sun, in: Capsule())
+                            .overlay(Capsule().stroke(Color.ink, lineWidth: 2))
+                            .fixedSize()
+                    }
+                }
+                Text("You\u{2019}re on today\u{2019}s board. Play more games to go for the crown, and bring friends so there\u{2019}s someone to beat.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 320)
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 10) {
+                if let inviteURL {
+                    ShareLink(item: inviteURL,
+                              message: Text("I just put my \(score.gameName) on The Dailies. Add me and let\u{2019}s see who wins today:")) {
+                        Label("Invite friends", hero: "user-plus", size: 18)
+                            .font(.brand(.headline, .heavy))
+                            .foregroundStyle(Color.onAccent)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                    }
+                    .buttonStyle(.pressIn(.sun, weight: 2.5, shadow: 4))
+                    .simultaneousGesture(TapGesture().onEnded { Haptic.tap(.medium) })
+                }
+                Button {
+                    Haptic.tap()
+                    dismiss()
+                } label: {
+                    Text("Keep playing")
+                        .font(.brand(.subheadline, .heavy))
+                        .foregroundStyle(Color.ink)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.pressIn(.surface, weight: 2, shadow: 3))
+            }
+            .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 24)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            Haptic.success()
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.45)) { shown = true }
+        }
+    }
+}
+
+/// Game squares bursting out from the middle and fading
+private struct Burst: View {
+    let go: Bool
+    private let bits = ["🟩", "🟨", "🟪", "🟦", "⭐", "🟩", "🟨", "🟪", "🟦", "⭐"]
+    var body: some View {
+        ZStack {
+            ForEach(bits.indices, id: \.self) { i in
+                let angle = Double(i) / Double(bits.count) * 2 * .pi
+                Text(bits[i])
+                    .font(.system(size: 18))
+                    .offset(x: go ? cos(angle) * 110 : 0, y: go ? sin(angle) * 70 : 0)
+                    .opacity(go ? 0 : 1)
+                    .animation(.easeOut(duration: 1.1).delay(0.1), value: go)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
 #endif

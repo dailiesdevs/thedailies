@@ -16,7 +16,13 @@ struct RootView: View {
             // native screens; the web view only backs the sections that aren't native yet
             #if os(iOS)
             switch session.state {
-            case .signedIn: AppTabs()
+            case .signedIn:
+                AppTabs()
+                    // the first score ever, once the game window has closed back to Today
+                    .sheet(item: Binding(get: { game == nil ? queue.firstScore : nil },
+                                         set: { if $0 == nil { queue.firstScore = nil } })) { score in
+                        FirstScoreView(score: score)
+                    }
             case .signedOut: SignInView()
             }
             #else
