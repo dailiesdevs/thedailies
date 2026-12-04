@@ -1,10 +1,10 @@
 {
-  "version": "1.5",
-  "build": 5,
-  "url": "https://github.com/vishruthanand08/thedailies/releases/download/mac-1.5-5/TheDailies.dmg",
-  "notes": "Version 1.5: The Dailies for Mac now updates itself. New versions download in the background and install when you quit, so this is the last one you install by hand.",
+  "version": "1.7.1",
+  "build": 15,
+  "url": "https://github.com/dailiesdevs/thedailies/releases/download/mac-1.7.1-15/TheDailies.dmg",
+  "notes": "Version 1.7.1: scores save themselves in the game panel, Sign in with Apple works in the app, New and Trending games at the top of Today, and a quick start for new players.",
   "minimumSystem": "14.0",
-  "edSignature": "LGMzxPJHR1YSTyybG1pI//y6IaRnt0MNz/+++y9QRsRnZJYf2HomZIjJ63ZBxW//s4PBLHaoP59FuNhqUomlCQ==",
-  "length": 1663845,
-  "published": "2026-10-28T19:58:51.650Z"
+  "edSignature": "Id6y+vXFOivr37jNzmI5VEZJzVch2G/SK6BI2l3IVmsggVqacEIqPeQVc1fsleNX3ZqIe6nirHERAnCfQQ40CQ==",
+  "length": 1835928,
+  "published": "2026-12-04T03:03:49.849Z"
 }
