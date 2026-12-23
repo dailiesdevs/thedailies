@@ -51,7 +51,7 @@ export async function metaFor(origin, add, s) {
   return { title: escape(title), tags }
 }
 
-// Website analytics (Umami, self-hosted in its own Railway project, no cookies): only when both
+// Website analytics (Umami Cloud, no cookies): only when both
 // are set, and only counted on the real site's addresses (data-domains), so local dev and the
 // Railway fallback address never show up. The in-app pages (Mac, Windows) count too.
 function analyticsTag() {
