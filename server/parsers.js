@@ -24,20 +24,28 @@ function parseLongDate(text) {
   return `${m[3]}-${String(mi + 1).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`
 }
 
-// "October 26" with no year (MapTap, WorldGuessr): assume the current year in US Eastern
+// "October 26" with no year (MapTap, WorldGuessr, EthnoGuessr): the year that puts it nearest
+// today, so a "December 31" pasted on January 1 (or a "January 1" from a player ahead of US Eastern)
+// lands on the right day
 function yearlessDate(monthName, day) {
   const mi = MONTHS.indexOf(monthName.slice(0, 3).toLowerCase())
   if (mi === -1) return null
-  const year = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 4)
-  return `${year}-${String(mi + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  const todayISO = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+  const today = Date.parse(todayISO)
+  const y = Number(todayISO.slice(0, 4))
+  const md = `${String(mi + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  return [y - 1, y, y + 1].map((year) => `${year}-${md}`)
+    .sort((a, b) => Math.abs(Date.parse(a) - today) - Math.abs(Date.parse(b) - today))[0]
 }
 
 // GeoGuessr's share date: "2026/11/11" or "2026-11-11", or "11/11/2026" / "11.11.2026" in US or UK
 // order. When both orders make a date, the one nearest today (US Eastern) wins.
+// Korean and Hungarian write "2026. 12. 29.", Czech and Slovak "29. 12. 2026".
+const GEO_DATE = String.raw`\d{4}[/.-]\s?\d{1,2}[/.-]\s?\d{1,2}\.?|\d{1,2}[/.-]\s?\d{1,2}[/.-]\s?\d{4}`
 function geoDate(s) {
-  let m = s.match(/(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})/)
+  let m = s.match(/(\d{4})[/.-]\s?(\d{1,2})[/.-]\s?(\d{1,2})/)
   if (m) return isoDate(m[1], m[2], m[3])
-  m = s.match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/)
+  m = s.match(/(\d{1,2})[/.-]\s?(\d{1,2})[/.-]\s?(\d{4})/)
   if (!m) return null
   const options = [isoDate(m[3], m[1], m[2]), isoDate(m[3], m[2], m[1])].filter(Boolean)
   const today = Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }))
@@ -71,9 +79,12 @@ function localInt(s) {
 // after it, where the score is; null when the name or number isn't there.
 // `bare`: the number may stand alone ("Wordle 1,971", "Immaculate Grid 1319"), in the device's
 // number style.
+// After a mark the number may be in any locale's style too ("#1.001", "#1 001" with a no-break
+// space), but not with a plain space, which would join it to a score ("#30 478m").
+const MARKED_INT = String.raw`\d{1,3}(?:[,.'\u00A0\u202F]\d{3})+|\d+`
 function numbered(text, name, gap = 60, { bare = false } = {}) {
-  const mark = bare ? '(?:#|\\bNo\\.?|\\bNº)?' : '(?:#|\\bNo\\.?|\\bNº)'
-  const digits = bare ? `(${INT})` : '(\\d[\\d,]*)'
+  const mark = bare ? '(?:#|\\bNo\\.?|\\bNº|\\bNr\\.?)?' : '(?:#|\\bNo\\.?|\\bNº|\\bNr\\.?)'
+  const digits = bare ? `(${INT})` : `(${MARKED_INT})`
   const m = text.match(new RegExp(`${name}[^\\d]{0,${gap}}?${mark}\\s*${digits}`, 'iu'))
   if (!m) return null
   return { number: localInt(m[1]), rest: text.slice(m.index + m[0].length) }
@@ -394,13 +405,15 @@ export const GAMES = [
     // Only the name, Daily Mini number and time are needed: the link, grid and lines around them can change.
     epoch: { date: '2026-01-12', first: 1 }, dateTolerance: 1, manual: false,
     parse(text) {
-      const n = numbered(text, 'Queens\\s*Ultimate[^\\n#\\d]{0,30}?\\bDaily\\s*Mini\\b', 12)
+      // the header is translated: "Mini Diario" (es), "Mini Diário nº" (pt), "Tägliches Mini Nr." (de)
+      const n = numbered(text, 'Queens\\s*Ultimate[^\\n#\\d]{0,30}?(?:\\bDaily\\s*Mini\\b|\\bMini\\s*Di[aá]rio\\b|T[äa]gliches\\s*Mini\\b)', 12)
       if (!n) return null
       const t = n.rest.match(/(\d{1,3}):(\d{2})(?:[.,](\d{1,2}))?/)
       if (!t) return null
       const secs = num(t[1]) * 60 + num(t[2]) + (t[3] ? Number(`0.${t[3]}`) : 0)
-      const h = n.rest.match(/Hints?\D{0,4}(\d+)/i)
-      const hints = h && !/Brilliant/i.test(n.rest.slice(0, 200)) ? num(h[1]) : 0
+      // "💡 Hints: 2" (Pistas, Dicas, Tipps in other languages); 💎 is no hints
+      const h = n.rest.slice(0, 200).match(/💡\D{0,12}?(\d+)/u) || n.rest.match(/Hints?\D{0,4}(\d+)/i)
+      const hints = h && !/💎/u.test(n.rest.slice(0, 200)) ? num(h[1]) : 0
       const clock = `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}${t[3] ? `.${t[3]}` : ''}`
       return {
         puzzleNumber: n.number,
@@ -498,23 +511,28 @@ export const GAMES = [
       const head = text.match(/GeoGuessr\s+Daily/i)
       if (head) {
         const rest = text.slice(head.index + head[0].length)
-        const d = rest.slice(0, 30).match(/\d{4}[/.-]\d{1,2}[/.-]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}/)
+        const d = rest.slice(0, 30).match(new RegExp(GEO_DATE))
         const total = d && firstInt(rest.slice(d.index + d[0].length))
         if (total != null) {
           const pts = Math.min(25000, total)
           return { date: geoDate(d[0]), metric: pts, display: `${pts.toLocaleString('en-US')} pts` }
         }
+        // its own share ("GeoGuessr Daily · <date> · total") whose date we can't read: not a
+        // round's "3,612 pts" further down
+        if (/^\s*·/.test(rest)) return null
       }
       if (!/geoguessr/i.test(text)) return null
       const m = text.match(/total:?\s*([\d,]+)/i) || text.match(/([\d,]{3,6})\s*(?:points|pts)/i)
       if (!m) return null
       const pts = num(m[1])
-      return { date: parseLongDate(text), metric: pts, display: `${pts.toLocaleString()} pts` }
+      const d = text.match(new RegExp(GEO_DATE))
+      return { date: parseLongDate(text) ?? (d ? geoDate(d[0]) : null), metric: pts, display: `${pts.toLocaleString()} pts` }
     },
   },
   {
     id: 'globle', category: 'geography', name: 'Globle', emoji: '🌎', color: '#A9D7B4',
-    url: 'https://globle-game.com', embed: true, metricLabel: 'guesses', better: 'lower',
+    url: 'https://globle-game.com/game', embed: true, metricLabel: 'guesses', better: 'lower',
+    // "/" is the How to Play page; /game opens today's globe (checked 2026-12-29)
     epoch: null, dateTolerance: 1, manual: false,
     parse(text) {
       if (!/#globle/i.test(text) && !/globle-game\.com/i.test(text)) return null
@@ -599,7 +617,9 @@ export const GAMES = [
     // round's 0-100, the link. The Geography and Pop Culture editions ("Size It Up: Geography") are
     // other puzzles, and Unlimited and Practice add " · Unlimited" to the date line, so none of those
     // match. Before that (2026-10-30) the share was "Size It Up\nOverall Score 222", with no date.
-    epoch: null, dateTolerance: 1, manual: false,
+    // By 2026-11-16 the line is the puzzle number ("#99"); magnitudle.com's archive lists #141 as
+    // the newest past puzzle on 2026-12-29, so #1 was 2026-08-10 (shares with a date still use it).
+    epoch: { date: '2026-08-10', first: 1 }, dateTolerance: 1, manual: false,
     parse(text) {
       // not the other editions ("Size It Up: Geography", "Size It Up: Pop Culture") or Unlimited,
       // Practice and archive plays (a note line at the end since 2026-11-16, on the date line before)
@@ -665,6 +685,8 @@ export const GAMES = [
     // matching POOP, ⬜ not), then "https://poople.io/". From poople.io's own code: change one letter
     // at a time until the word is POOP; 15 is the guesses used and 6 the shortest path, so the metric
     // is the extra guesses (its own stats average the same). #1 was 2025-08-15; it resets 08:00 UTC.
+    // By 2026-12-29 a share says the hints used ("Poople #502 9/6 (2 hints)"): each counts as one
+    // more extra guess.
     epoch: { date: '2025-08-15', first: 1 }, dateTolerance: 1, manual: false,
     parse(text) {
       const n = numbered(text, 'Poople')
@@ -673,7 +695,13 @@ export const GAMES = [
       if (!s || !/^\d+$/.test(s.got)) return null
       const used = num(s.got)
       const best = num(s.max)
-      return { puzzleNumber: n.number, metric: Math.max(0, used - best), display: `${used}/${best}` }
+      const h = n.rest.slice(0, 40).match(/\((\d+)\s*hints?\)/i)
+      const hints = h ? num(h[1]) : 0
+      return {
+        puzzleNumber: n.number,
+        metric: Math.max(0, used - best) + hints,
+        display: `${used}/${best}${hints ? ` · ${hints} hint${hints === 1 ? '' : 's'}` : ''}`,
+      }
     },
   },
 
@@ -778,7 +806,8 @@ export const GAMES = [
 
   {
     id: 'costcodle', category: 'words', name: 'Costcodle', emoji: '🛒', color: '#F4B8B8',
-    url: 'https://costcodle.com', embed: true, metricLabel: 'guesses', better: 'lower',
+    url: 'https://costcodle.com/?mode=classic', embed: true, metricLabel: 'guesses', better: 'lower',
+    // its home opens Checkout; ?mode=classic opens Classic, the game counted here (2026-12-29)
     // From costcodle.com's own code (2026-11-11): since V2 (2026-11-10) the guess-the-price game is
     // "Classic" ("Costcodle Classic #1149 3/6", rows of ⬆️/⬇️/✅, "Play now at https://www.costcodle.com")
     // and the default tab is a new mode, "Costcodle Checkout #N", which isn't this game. Numbers run
@@ -821,7 +850,8 @@ export const GAMES = [
     // /m/<id> link) and best-of rounds ("?bestof=") have no date line and don't count.
     epoch: null, dateTolerance: 1, manual: true,
     parse(text) {
-      const h = text.match(/(?:^|\n)\s*(?:(?:https?:\/\/)?(?:www\.)?maptap\.gg|MapTap)\s+([A-Za-z]{3,9})\.?\s+(\d{1,2})(?!\d)/i)
+      // the Discord-friendly share wraps the link: "<https://maptap.gg> December 29"
+      const h = text.match(/(?:^|\n)\s*<?(?:(?:https?:\/\/)?(?:www\.)?maptap\.gg|MapTap)>?\s+([A-Za-z]{3,9})\.?\s+(\d{1,2})(?!\d)/i)
       if (!h || /maptap\.gg\/m\/|bestof=/i.test(text)) return null
       const m = text.match(/final score:?\s*([\d,]+)/i)
       if (!m) return null
@@ -841,7 +871,8 @@ export const GAMES = [
     parse(text) {
       // archive ("Krillion ⟲ #") and unlimited ("Krillion ∞ #") plays don't count
       if (/Krillion\s*[⟲∞]/u.test(text)) return null
-      const n = numbered(text, 'Krillion', 20)
+      // themed packs put a badge before the number ("Krillion 🎬 #12"): only "Krillion #N" is the daily
+      const n = numbered(text, 'Krillion(?=\\s*#)', 4)
       if (!n) return null
       const v = firstInt(n.rest)
       if (v == null) return null
@@ -875,8 +906,9 @@ export const GAMES = [
       if (!m) return null
       const pts = num(m[1])
       // the date is in the device's style: "Nov 11" (US) or "11 Nov" (UK and most others)
-      const md = text.match(/Daily Score\s*[·•-]?\s*([A-Za-z]{3,9})\.?\s+(\d{1,2})(?!\d)/i)
-      const dm = !md && text.match(/Daily Score\s*[·•-]?\s*(\d{1,2})\.?\s+([A-Za-z]{3,9})\b/i)
+      // the title is translated ("Mein WorldGuessr-Tagesergebnis · 29. Dez."): the date follows the ·
+      const md = text.match(/(?:Daily Score|WorldGuessr[^\n·•]*?·)\s*[·•-]?\s*([A-Za-z]{3,9})\.?\s+(\d{1,2})(?!\d)/i)
+      const dm = !md && text.match(/(?:Daily Score|WorldGuessr[^\n·•]*?·)\s*[·•-]?\s*(\d{1,2})\.?\s+([A-Za-z]{3,9})\b/i)
       const date = md ? yearlessDate(md[1], md[2]) : dm ? yearlessDate(dm[2], dm[1]) : null
       return { date, metric: pts, display: `${pts.toLocaleString()} pts` }
     },
@@ -935,10 +967,19 @@ export const GAMES = [
     url: 'https://hbd.gg/play/', metricLabel: 'avg points', better: 'higher',
     // Verified from a real share 2026-10-26: "I scored an average of 1133 over 10 rounds
     // in today's EthnoGuessr! Can you beat my score of 3002 points on round 4? ..."
-    // The score is the 10-round AVERAGE, not the bragged best round.
-    epoch: null, dateTolerance: null, manual: true,
+    // The score is the 10-round AVERAGE, not the bragged best round. By 2026-12-29 hbd.gg's end
+    // screen shares "EthnoGuessr Classic, 29 December\nAverage 1,133 over 10 rounds\n<squares>\n<link>"
+    // (the date in UTC, no year). The Countries, Genomes and World Cup modes say "EthnoGuessr
+    // <mode>," and aren't the daily.
+    epoch: null, dateTolerance: 1, manual: true,
     parse(text) {
-      if (!/ethnoguessr/i.test(text)) return null
+      const now = text.match(/EthnoGuessr(?:\s+Classic)?,\s*(\d{1,2})\s+([A-Za-z]{3,9})\s*\n\s*Average\s+([\d,]+)\s+over/i)
+      if (now) {
+        const pts = num(now[3])
+        return { date: yearlessDate(now[2], now[1]), metric: pts, display: `${pts.toLocaleString()} avg` }
+      }
+      // the older share: only the daily says "in today's EthnoGuessr!"
+      if (!/in today'?s EthnoGuessr!/i.test(text)) return null
       // only the average: any other number in the text is the best round (or a different game)
       const avg = text.match(/average of ([\d,]+)/i)
       if (!avg) return null
