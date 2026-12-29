@@ -140,6 +140,34 @@ enum ResultCatcher {
         return setData.apply(this, arguments)
       }
 
+      // 1b. Bandle starts on its menu whatever the link (and in its holiday weeks shows a promo
+      // first), so go on to the daily song: "Not now" on the promo, then "Daily Bandle". Only in
+      // the first 20 s, before the player touches the page, each step once.
+      if (/(^|\.)bandle\.app$/.test(location.hostname)) {
+        let touched = false
+        for (const type of ['pointerdown', 'touchstart', 'keydown']) {
+          window.addEventListener(type, (e) => { if (e.isTrusted) touched = true }, true)
+        }
+        const done = new Set()
+        const start = Date.now()
+        const step = setInterval(() => {
+          if (touched || done.has('/menu') || Date.now() - start > 20000) return clearInterval(step)
+          quietly(() => {
+            const path = location.pathname
+            if (done.has(path)) return
+            let el = null
+            if (path === '/holiday/intro') {
+              el = Array.from(document.querySelectorAll('div, span, button'))
+                .find((e) => e.childElementCount === 0 && e.textContent.trim() === 'Not now')
+              el = el && (el.closest('[role="button"], [tabindex]') || el)
+            } else if (path === '/menu') {
+              el = document.querySelector('[aria-label="Daily Bandle"]')
+            }
+            if (el) { done.add(path); el.click() }
+          })
+        }, 500)
+      }
+
       // 2. Press the game's own Share or Copy once it shows up
       let saved = false
       window.__dailiesSaved = () => { saved = true }

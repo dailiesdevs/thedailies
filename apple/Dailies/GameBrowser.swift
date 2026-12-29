@@ -32,8 +32,13 @@ final class GameBrowser {
         webView.load(URLRequest(url: launch.url))
     }
 
+    /// Silences and unloads the game: a game's own sound (Bandle plays the song when it ends)
+    /// otherwise kept playing after the window closed, with nothing left on screen to stop it.
     func close() {
         webView.stopLoading()
+        webView.pauseAllMediaPlayback()
+        webView.setAllMediaPlaybackSuspended(true)
+        webView.loadHTMLString("", baseURL: nil) // ends the page's scripts and Web Audio
         ResultCatcher.uninstall(from: webView)
         Task { await GameHosts.keepSignIns() }
     }
