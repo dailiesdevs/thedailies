@@ -129,9 +129,11 @@ struct ResultPasteButton: View {
         }
     }
 
+    /// Text first from every item, then a link: a share sheet's Copy can put a result's link on the
+    /// clipboard as an item of its own next to the text, and the link alone isn't a score.
     private static func text(from providers: [NSItemProvider]) async -> String? {
-        for provider in providers {
-            for type in [UTType.plainText, .url] where provider.hasItemConformingToTypeIdentifier(type.identifier) {
+        for type in [UTType.plainText, .url] {
+            for provider in providers where provider.hasItemConformingToTypeIdentifier(type.identifier) {
                 let text: String? = await withCheckedContinuation { done in
                     provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { item, _ in
                         switch item {

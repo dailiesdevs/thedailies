@@ -622,10 +622,13 @@ export const GAMES = [
   },
   {
     id: 'plain', category: 'words', name: 'Plain', emoji: '✈️', color: '#CFE3F5',
-    url: 'https://playplain.app/play', metricLabel: 'meters', better: 'higher',
+    url: 'https://jetish.com/play', metricLabel: 'meters', better: 'higher',
     // Verified from a real share 2026-11-03 ("Plain #17 — ✈️ 4,558 m", one dot per round, the Golden
     // round, "Top 63% today", a challenge link) and playplain.app's own code: puzzle #1 is
     // PUZZLE_EPOCH_DATE 2026-10-18, days count in UTC, and the best possible flight is 10,000 m.
+    // By 2026-12-29 playplain.app redirects to jetish.com (same game, same share text, challenge
+    // links now jetish.com/c/…); Play goes there directly, since the apps' game browser only stays
+    // on game hosts and sent the redirect out to Safari.
     // It refuses framing (X-Frame-Options: DENY), so Play opens a new tab on the website.
     epoch: { date: '2026-10-18', first: 1 }, dateTolerance: 1, manual: false,
     parse(text) {
@@ -692,6 +695,30 @@ export const GAMES = [
     },
   },
 
+  {
+    id: 'bandle', category: 'words', name: 'Bandle', emoji: '🎵', color: '#F2D2DC',
+    url: 'https://bandle.app/daily', metricLabel: 'guesses', better: 'lower',
+    // From a real share (2026-12-29: "Bandle #1594 2/6\n🟥🟩⬜⬜⬜⬜\nFound: 1/1 (100%)\nCurrent
+    // Streak: 1 (max 1)\n#Bandle \nhttps://bandle.app") and bandle.app's own code: "Bandle #<id>
+    // <step>/<instruments>", step being the instruments heard when the song was named, "x" when it
+    // wasn't (most songs have 6; a fail counts as one more than the song has). "Found" and "Current
+    // Streak" are in the player's language, so only the first line is read. One song a day, by the
+    // player's own date; #1 was 2022-08-18 (song #44 is dated 2022-09-30 in its code, #1448 was
+    // 2026-08-04 and #1586 2026-12-20). Replays of old songs carry their old number, so the date
+    // check turns them down. It refuses framing (X-Frame-Options: DENY on bandle.app).
+    epoch: { date: '2022-08-18', first: 1 }, dateTolerance: 1, manual: false,
+    parse(text) {
+      const n = numbered(text, '\\bBandle\\b', 10)
+      if (!n) return null
+      const s = n.rest.match(/^[^\n\d]{0,10}?([1-9]|x)\s*\/\s*([1-9])(?!\d)/i)
+      if (!s) return null
+      const max = num(s[2])
+      const failed = s[1].toLowerCase() === 'x'
+      const step = failed ? max + 1 : num(s[1])
+      if (step > max + 1) return null
+      return { puzzleNumber: n.number, metric: step, display: `${failed ? 'X' : step}/${max}` }
+    },
+  },
   {
     id: 'eraly', category: 'words', name: 'Eraly', emoji: '⏳', color: '#EBD9B9',
     url: 'https://eraly.io', embed: true, metricLabel: 'points', better: 'higher',
@@ -928,6 +955,7 @@ export const GAMES = [
 // Admins can override perfect/par/zero (game_scoring table); new values only affect new scores.
 const SCORING = {
   wordle: { perfect: 1, par: 4, zero: 7, failAt: 7 },
+  bandle: { perfect: 1, par: 3, zero: 7, failAt: 7 },
   worldle: { perfect: 1, par: 3, zero: 7, failAt: 7 },
   costcodle: { perfect: 1, par: 4, zero: 7, failAt: 7 },
   nerdle: { perfect: 1, par: 4, zero: 7, failAt: 7 },
