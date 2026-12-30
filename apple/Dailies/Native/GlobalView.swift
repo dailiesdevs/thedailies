@@ -185,7 +185,7 @@ private struct GlobalCrownCard: View {
                 }
             }
             GlobalRows(standings: standings, onAccent: true,
-                       empty: "Nobody on the global board has a pasted score yet today.")
+                       empty: "No scores on the global board yet today.")
         }
         .foregroundStyle(Color.onAccent)
         .padding(14)

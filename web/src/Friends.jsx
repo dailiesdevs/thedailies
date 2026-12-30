@@ -30,18 +30,20 @@ export default function Friends({ me, pendingAdd, pendingShare, onPendingDone })
         onPendingDone?.()
         return
       }
+      let said = null
       api.post('/friends/request', { username: pendingAdd, share: pendingShare || undefined })
         .then((d) => {
-          setFlash({
+          said = {
             kind: 'ok',
             msg: d.accepted ? `You and ${d.user.username} are now friends 🤝` : `Friend request sent to ${d.user.username} ✓`,
-          })
+          }
+          setFlash(said)
           added(d)
         })
-        .catch((err) => setFlash({ kind: 'err', msg: err.message }))
+        .catch((err) => setFlash((said = { kind: 'err', msg: err.message })))
         .finally(() => {
           load()
-          onPendingDone?.()
+          onPendingDone?.(said)
         })
     }
   }, [])

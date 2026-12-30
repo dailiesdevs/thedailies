@@ -63,8 +63,28 @@ export function useSharePreview(token) {
   return preview
 }
 
-/** Above the sign-up form when someone arrives from a shared score. */
-export function ShareTeaser({ preview }) {
+/** Who sent an invite link (/?add=), once the server says the account exists. */
+export function useInviter(username) {
+  const [name, setName] = useState(null)
+  useEffect(() => {
+    if (!username) return setName(null)
+    api.get(`/share/invite/${encodeURIComponent(username)}`).then((d) => setName(d.username), () => setName(null))
+  }, [username])
+  return name
+}
+
+/** Above the sign-up form when someone arrives from a shared score or an invite link. */
+export function ShareTeaser({ preview, inviter }) {
+  if (!preview && inviter) {
+    return (
+      <div className="card shareteaser">
+        <p>
+          <span className="teaseremoji">👋</span> <b>@{inviter}</b> invited you to The Dailies.
+          Make an account to compare scores with them every day.
+        </p>
+      </div>
+    )
+  }
   if (!preview) return null
   return (
     <div className="card shareteaser">

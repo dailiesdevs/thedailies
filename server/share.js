@@ -108,6 +108,21 @@ async function dayBoard(userId, date) {
 
 export const shareRouter = Router()
 
+/** The username of an invite link's (/?add=) sender, if that account exists. */
+export async function inviter(raw) {
+  const name = String(raw || '').toLowerCase()
+  if (!/^[a-z0-9_]{2,20}$/.test(name)) return null // the same rule as signing up
+  const { rows } = await q('SELECT username FROM users WHERE username = $1', [name])
+  return rows[0]?.username ?? null
+}
+
+// anyone with an invite link: who sent it (the sign-up page says so); the link preview shows it too
+shareRouter.get('/invite/:username', async (req, res) => {
+  const username = await inviter(req.params.username)
+  if (!username) return res.status(404).json({ error: 'No one by that name.' })
+  res.json({ username })
+})
+
 // anyone with the link: what it shares (the sign-up page shows it)
 shareRouter.get('/preview/:token', async (req, res) => {
   const preview = await sharePreview(req.params.token)

@@ -75,8 +75,17 @@ export function DesktopAppPrompt() {
 
   useEffect(() => {
     if (!release || seen()) return
-    const timer = setTimeout(() => setOpen(true), 1200) // after the page has settled
-    return () => clearTimeout(timer)
+    let timer
+    let gone = false
+    // not in a new account's first two days: the welcome and the first game come first
+    api.get('/auth/profile').then((p) => {
+      if (gone || Date.now() - new Date(p.createdAt).getTime() < 2 * 86400 * 1000) return
+      timer = setTimeout(() => setOpen(true), 1200) // after the page has settled
+    }, () => {})
+    return () => {
+      gone = true
+      clearTimeout(timer)
+    }
   }, [release])
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
 import { useSharePreview } from './Share.jsx'
+import { welcomeSeen } from './Welcome.jsx'
 import { tellNative } from './native.js'
 import Auth from './Auth.jsx'
 import Today from './Today.jsx'
@@ -66,10 +67,19 @@ export default function App() {
     if (sharePreview.kind === 'game') setFocusGame(sharePreview.gameId)
   }, [shareJoined, sharePreview])
 
-  const consumePendingAdd = () => {
+  // a new player who signed up from an invite goes on to Today's welcome, with how the request went
+  const [inviteNotice, setInviteNotice] = useState(null)
+  const consumePendingAdd = (said) => {
     setPendingAdd(null)
     setShareJoined(true)
     window.history.replaceState(null, '', window.location.pathname)
+    document.title = 'The Dailies: beat your friends at every daily game' // not "Add @them" any more
+    if (!me || welcomeSeen(me.username)) return
+    api.get('/auth/profile').then((p) => {
+      if (Date.now() - new Date(p.createdAt).getTime() >= 2 * 86400 * 1000) return // not new: stay on Friends
+      if (said) setInviteNotice(said)
+      setTab('today')
+    }, () => {})
   }
 
   const refreshMe = () => api.get('/auth/me').then((d) => setMe(d.user), () => {})
@@ -83,7 +93,7 @@ export default function App() {
     }} />
   }
   if (me === undefined) return <div className="spin">loading…</div>
-  if (me === null) return <><AppBanner /><VerifyNotice /><Auth onAuth={setMe} share={sharePreview} /></>
+  if (me === null) return <><AppBanner /><VerifyNotice /><Auth onAuth={setMe} share={sharePreview} invite={pendingAdd} /></>
 
   const logout = async () => {
     await api.post('/auth/logout')
@@ -130,6 +140,12 @@ export default function App() {
       </nav>
 
       <VerifyNotice />
+      {inviteNotice && tab === 'today' && (
+        <div className={`flash ${inviteNotice.kind}`} role="status">
+          <span>{inviteNotice.msg}</span>
+          <button className="iconbtn" aria-label="Dismiss" onClick={() => setInviteNotice(null)}>✕</button>
+        </div>
+      )}
       {tab !== 'you' && tab !== 'admin' && <AccountNudge me={me} onOpenProfile={() => setTab('you')} />}
 
       {tab === 'today' && <Today me={me} onGoFriends={() => setTab('friends')} focusGame={focusGame} onFocusDone={() => setFocusGame(null)} onOpenDay={(focus) => { setFeedFocus(focus); setTab('feed') }} />}

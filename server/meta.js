@@ -1,6 +1,5 @@
-import { q } from './db.js'
 import { APP_STORE_ID } from './applinks.js'
-import { sharePreview } from './share.js'
+import { sharePreview, inviter } from './share.js'
 
 // Link previews (iMessage, WhatsApp, Slack, X…) read <meta> tags from the page's HTML and don't
 // run its JavaScript, so the server writes them into index.html for every page. An invite link
@@ -9,12 +8,6 @@ const DESCRIPTION = 'One leaderboard for Wordle, Connections, Queens and every o
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-async function inviter(raw) {
-  const name = String(raw || '').toLowerCase()
-  if (!/^[a-z0-9_]{2,20}$/.test(name)) return null // the same rule as signing up
-  const { rows } = await q('SELECT username FROM users WHERE username = $1', [name])
-  return rows[0]?.username ?? null
-}
 
 /** The tags for a page at `origin` (`add` is the invite's username, `s` a shared score, if any). */
 export async function metaFor(origin, add, s) {
